@@ -1,0 +1,1678 @@
+class_name Game
+extends Node2D
+## The whole game (GameScene.swift): a tall sky world above, the Xibalba cave below, a running/flying axol,
+## and the ball. Rapid fire: every tap fires a ball at your finger. Bouncy ball: one ball you throw and catch.
+## Get hit above and you fall into Xibalba as a ghost; shoot the ball through enough stone rings to rise
+## again. Get hit down there, or let your soul run out, and the run is over.
+
+enum State { READY, RUNNING, FALLING, RISING, DEAD }
+
+## Set before reloading the scene to skip the home screen ("PLAY AGAIN").
+static var start_immediately := false
+
+var world: Node2D
+var camera: Camera2D
+var overlay: Node2D
+var player: Player
+var ball: Ball
+var background: Background
+var weather: Weather
+var lords: XibalbaLords
+var generator: LevelGenerator
+var hud: HUD
+var menus: Menus
+
+var view := Vector2(1386, 640)
+var cam := Vector2.ZERO  # camera centre, y up
+var state := State.READY
+var realm := T.ABOVE
+var now := 0.0
+var dead_time := 0.0
+var run_speed := T.START_SPEED
+var start_x := 0.0
+var is_game_paused := false
+var rapid_fire := true
+
+var score := 0
+var rally := 0
+var shots: Array = []
+var combo := 0
+var combo_time_left := 0.0
+var ball_in_flight := false
+var recharge_left := 0.0
+
+var trips := 0
+var soul := 1.0
+var rings_scored := 0
+var rings_needed := T.RINGS_TO_RISE
+
+var fly_touches := {}
+var key_fly := false
+
+var speed_tier := 0
+var days_completed := 0
+var heartbeat_clock := 0.0
+var rush_time_left := 0.0
+var rush_factor := 1.0
+var rush_streaks: CPUParticles2D
+var eclipse_time_left := 0.0
+var eclipse_due := -1.0
+
+var bird_countdown := 10.0
+var bird_warning_left := 0.0
+var bird_locked_y := NAN
+var bird_offsets: Array = [0.0]
+var last_pop_haptic := 0.0
+
+var tutorial_step := -1
+var tutorial_progress := 0.0
+var tutorial_taps := 0
+
+# Automated play for CI: --autoplay plays by itself; --shots=DIR also saves screenshots along the way.
+var autoplay := false
+var shots_dir := ""
+var auto_clock := 0.0
+var auto_fire_clock := 0.0
+var auto_target_y := 300.0
+var auto_events_done := {}
+var quit_at := 0.0
+
+
+# MARK: Derived values
+
+var base_multiplier: int:
+	get:
+		var steps := combo / T.HITS_PER_COMBO_STEP if rapid_fire else rally
+		return mini(1 + steps, T.MAX_MULTIPLIER)
+
+var multiplier: int:
+	get: return base_multiplier * (2 if is_eclipse else 1)
+
+var metres: int:
+	get: return maxi(0, int((player.x - start_x) / 64.0))
+
+var difficulty: float:
+	get: return minf(1.0, float(metres) / T.FULL_DIFFICULTY_METRES)
+
+var view_left: float:
+	get: return cam.x - view.x / 2
+
+var view_right: float:
+	get: return cam.x + view.x / 2
+
+var camera_lead: float:
+	get: return view.x * (0.5 - T.PLAYER_SCREEN_X)
+
+var scroll_speed: float:
+	get: return run_speed * rush_factor
+
+var is_rushing: bool:
+	get: return rush_time_left > 0
+
+var is_eclipse: bool:
+	get: return eclipse_time_left > 0
+
+var thrusting: bool:
+	get: return not fly_touches.is_empty() or key_fly
+
+var soul_seconds: float:
+	get: return maxf(T.SOUL_SECONDS_MIN, T.SOUL_SECONDS - T.SOUL_SECONDS_PER_TRIP * (trips - 1))
+
+
+# MARK: Setup
+
+func _ready() -> void:
+	randomize()
+	_parse_args()
+	view = get_viewport_rect().size
+	world = Node2D.new()
+	add_child(world)
+	camera = Camera2D.new()
+	world.add_child(camera)
+	camera.make_current()
+
+	var overlay_layer := CanvasLayer.new()
+	overlay_layer.layer = 1
+	add_child(overlay_layer)
+	overlay = Node2D.new()
+	overlay_layer.add_child(overlay)
+	var hud_layer := CanvasLayer.new()
+	hud_layer.layer = 2
+	add_child(hud_layer)
+	hud = HUD.new()
+	hud_layer.add_child(hud)
+	var menu_layer := CanvasLayer.new()
+	menu_layer.layer = 3
+	menu_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(menu_layer)
+	menus = Menus.new()
+	menus.game = self
+	menu_layer.add_child(menus)
+
+	background = Background.new(world)
+	weather = Weather.new(world, overlay)
+	lords = XibalbaLords.new(world)
+	generator = LevelGenerator.new(world)
+	player = Player.new()
+	player.x = 0
+	player.y = player.floor_level(T.ABOVE)
+	world.add_child(player)
+	ball = Ball.new()
+	ball.visible = false
+	world.add_child(ball)
+
+	_layout()
+	get_viewport().size_changed.connect(_layout)
+	Sfx.play_music("sky")
+
+	if start_immediately or autoplay:
+		start_immediately = false
+		start_run()
+	else:
+		menus.show_title(Save.best_score, Save.best_day)
+	cam = Vector2(player.x + camera_lead, view.y / 2)
+	background.update(cam, view, 0)
+	_apply_camera()
+
+
+func _parse_args() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--autoplay":
+			autoplay = true
+		elif arg.begins_with("--shots="):
+			shots_dir = arg.substr(8)
+			autoplay = true
+		elif arg.begins_with("--quit-at="):
+			quit_at = float(arg.substr(10))
+	if autoplay:
+		Save.tutorial_done = true
+		T.walker_from_metres = 60.0
+		T.flyer_from_metres = 120.0
+		if quit_at <= 0:
+			quit_at = 80.0
+
+
+func _layout() -> void:
+	view = get_viewport_rect().size
+	hud.layout(view)
+	menus.layout(view)
+
+
+func _apply_camera() -> void:
+	camera.position = Vector2(cam.x, -cam.y)
+
+
+# MARK: Game loop
+
+func _process(delta: float) -> void:
+	if is_game_paused:
+		return
+	var dt := minf(delta, 1.0 / 30.0)
+	now += dt
+	match state:
+		State.READY:
+			player.x += T.START_SPEED * 0.6 * dt
+			player.step(dt, false, realm)
+		State.RUNNING:
+			_update_running(dt)
+		State.FALLING:
+			_update_falling(dt)
+		State.RISING:
+			_update_rising(dt)
+		State.DEAD:
+			dead_time += dt
+			player.step_dead(dt, realm)
+
+	_update_camera(dt)
+	var phase := background.update(cam, view, dt)
+	if phase != "" and state != State.DEAD:
+		_time_of_day_changed(phase)
+	weather.update(dt, view, cam, state == State.RUNNING and realm == T.ABOVE and T.WEATHER_ON and tutorial_step < 0 and not is_eclipse,
+		realm == T.ABOVE and cam.y > -view.y / 2, scroll_speed)
+	background.storminess = weather.storminess
+	lords.update(dt, cam, view, player.point(), soul if realm == T.UNDERWORLD else 1.0, cam.y - view.y / 2 < -40)
+	hud.update_altimeter(player.y, ball.y if ball_in_flight and realm == T.ABOVE else NAN, cam.y)
+	_apply_camera()
+	if autoplay:
+		_autoplay(dt)
+
+
+func _update_running(dt: float) -> void:
+	run_speed = T.START_SPEED + (T.MAX_SPEED - T.START_SPEED) * difficulty
+	_announce_speed_tier()
+	player.x += scroll_speed * dt
+	player.step(dt, thrusting, realm)
+	_update_rush(dt)
+	_update_eclipse(dt)
+	_update_ball(dt)
+	_update_shots(dt)
+	_update_combo(dt)
+	_update_tutorial(dt)
+	if realm == T.ABOVE:
+		if tutorial_step < 0 and not is_rushing:
+			_update_birds(dt)
+	else:
+		_update_soul(dt)
+	_update_entities(dt)
+	generator.update(view_left, view_right, difficulty)
+	if state == State.RUNNING:
+		_check_collisions()
+	if state == State.RUNNING:
+		_check_shots()
+	hud.set_stats(metres, score, multiplier, "COMBO" if rapid_fire else "RALLY")
+	if rapid_fire:
+		if not ball_in_flight:
+			player.has_ball = true
+		hud.set_ball(true, NAN)
+	else:
+		hud.set_ball(player.has_ball, NAN if player.has_ball or ball_in_flight else recharge_left)
+
+
+func _update_camera(dt: float) -> void:
+	var low: float
+	var high: float
+	if state == State.FALLING or state == State.RISING:
+		low = T.camera_min(T.UNDERWORLD)
+		high = T.camera_max(T.ABOVE)
+	else:
+		low = T.camera_min(realm)
+		high = T.camera_max(realm)
+	var target_y := clampf(player.y + 40, low, high)
+	if state != State.DEAD:
+		cam.x = player.x + camera_lead
+	var follow := T.CAMERA_FOLLOW * (1.8 if state == State.FALLING or state == State.RISING else 1.0)
+	cam.y += (target_y - cam.y) * minf(1, follow * dt)
+
+
+# MARK: Moving between worlds
+
+func _fall_to_underworld() -> void:
+	Sfx.play("fall")
+	Sfx.play_music("xibalba")
+	Save.buzz(60)
+	state = State.FALLING
+	trips += 1
+	rally = 0
+	combo = 0
+	_pop_all_shots()
+	ball_in_flight = false
+	ball.visible = false
+	player.has_ball = true
+	player.set_ghost(true)
+	player.velocity_y = 420
+	bird_warning_left = 0
+	bird_locked_y = NAN
+	hud.set_warnings([])
+	hud.set_ball_arrow(NAN)
+	generator.clear()
+	_explode(player.point())
+
+
+func _update_falling(dt: float) -> void:
+	player.x += run_speed * 0.7 * dt
+	var before := player.y
+	player.free_fall(dt)
+	if player.y < T.GROUND_Y and before >= T.GROUND_Y:
+		_dust(Vector2(player.x, 0))
+	if player.y <= player.ceiling_level(T.UNDERWORLD) - 20:
+		realm = T.UNDERWORLD
+		state = State.RUNNING
+		player.velocity_y = maxf(player.velocity_y, -250)
+		soul = 1
+		rings_scored = 0
+		rings_needed = mini(T.RINGS_TO_RISE + trips - 1, T.MAX_RINGS_TO_RISE)
+		generator.start(view_right + 250, T.UNDERWORLD)
+		hud.show_underworld(rings_needed)
+		hud.show_banner("XIBALBA", "Throw the ball through %d rings to rise again" % rings_needed)
+
+
+func _rise_to_surface() -> void:
+	Sfx.play("rise")
+	Sfx.play_music("sky")
+	Save.buzz(40)
+	state = State.RISING
+	_pop_all_shots()
+	ball_in_flight = false
+	ball.visible = false
+	player.has_ball = true
+	player.velocity_y = 1300
+	generator.clear()
+	hud.hide_underworld()
+	hud.show_banner("YOU ROSE AGAIN!", "Ballgame won", 1.6)
+	_ring_burst(player.point())
+
+
+func _update_rising(dt: float) -> void:
+	player.x += run_speed * dt
+	var before := player.y
+	player.y += player.velocity_y * dt
+	if player.y >= 0 and before < 0:
+		_dust(Vector2(player.x, 20))
+	if player.y >= T.GROUND_Y + 260:
+		realm = T.ABOVE
+		state = State.RUNNING
+		player.set_ghost(false)
+		player.velocity_y = 250
+		player.invulnerable_until = now + T.INVULNERABLE_TIME
+		player.blink(T.INVULNERABLE_TIME)
+		generator.start(view_right + 350, T.ABOVE)
+		bird_countdown = 8
+
+
+func _update_soul(dt: float) -> void:
+	soul -= dt / soul_seconds
+	hud.set_soul(soul)
+	if soul < 0.3:
+		heartbeat_clock -= dt
+		if heartbeat_clock <= 0:
+			heartbeat_clock = 0.5 + 0.6 * (soul / 0.3)
+			Save.buzz(25)
+	if soul <= 0:
+		_die("Your soul faded")
+
+
+# MARK: Ball (bouncy-ball mode)
+
+func _hand() -> Vector2:
+	return Vector2(player.x + 26, player.y - 4)
+
+
+func _throw_ball(target: Vector2) -> void:
+	if state != State.RUNNING or not player.has_ball or ball_in_flight:
+		return
+	var d := target - player.point()
+	if d.length() <= 1:
+		return
+	d = d.normalized()
+	if d.x < 0.35:
+		d = Vector2(0.35, d.y).normalized()
+	ball.launch(_hand(), Vector2(scroll_speed + d.x * T.THROW_SPEED, d.y * T.THROW_SPEED + player.velocity_y * 0.3))
+	Sfx.play("shot")
+	ball_in_flight = true
+	player.has_ball = false
+	Save.buzz(8)
+
+
+func _update_ball(dt: float) -> void:
+	if ball_in_flight:
+		var back := player.x - 12
+		var box := Rect2(back, cam.y - view.y / 2, view_right - back, view.y)
+		if ball.step(dt, realm, scroll_speed, box, player.point()):
+			ball.air_time = maxf(ball.air_time, T.RETURN_AFTER)
+		var distance := ball.point().distance_to(player.point())
+		if ball.air_time > T.CATCH_DELAY and distance < T.CATCH_RADIUS:
+			_catch_ball()
+		elif ball.x < view_left - 20 or ball.x > view_right + 600:
+			_lose_ball()
+	elif not player.has_ball:
+		recharge_left -= dt
+		if recharge_left <= 0:
+			player.has_ball = true
+	if ball_in_flight and ball.y > cam.y + view.y / 2 + ball.radius:
+		hud.set_ball_arrow(ball.x - cam.x)
+	else:
+		hud.set_ball_arrow(NAN)
+
+
+func _catch_ball() -> void:
+	Sfx.play("catch")
+	ball_in_flight = false
+	ball.visible = false
+	player.has_ball = true
+	rally += 1
+	score += T.CATCH_POINTS * multiplier
+	_pop_text("CATCH ×%d" % multiplier if multiplier > 1 else "CATCH", player.point(), Color.WHITE)
+	Save.buzz(8)
+
+
+func _lose_ball() -> void:
+	ball_in_flight = false
+	ball.visible = false
+	if rally > 0:
+		_pop_text("rally lost", Vector2(player.x + 40, player.y + 50), Color(0.85, 0.85, 0.85))
+	rally = 0
+	recharge_left = T.BALL_RECHARGE
+
+
+# MARK: Rapid fire
+
+func _fire_shot(target: Vector2, tap_point: Vector2) -> void:
+	if state != State.RUNNING:
+		return
+	var hand := _hand()
+	var d := target - hand
+	if d.length() <= 1:
+		return
+	d = d.normalized()
+	var speed := T.SHOT_SPEED_FACTOR * scroll_speed
+	var v := Vector2(scroll_speed + d.x * speed, d.y * speed)
+	if shots.size() >= T.MAX_SHOTS:
+		(shots[0] as Shot).pop()
+	var shot := Shot.new(hand, v, d, randf_range(T.SHOT_LIFE_MIN, T.SHOT_LIFE_MAX))
+	world.add_child(shot)
+	shots.append(shot)
+	_muzzle_flash(hand, atan2(d.y, d.x))
+	_tap_ripple(tap_point)
+	Save.buzz(5)
+
+
+func _update_shots(dt: float) -> void:
+	if shots.is_empty():
+		return
+	for s in shots:
+		var shot: Shot = s
+		if not shot.is_live:
+			continue
+		shot.step(dt)
+		var off_screen := shot.x > view_right + 80 or shot.x < view_left - 80
+		var out_of_realm := shot.y < T.floor_of(realm) or shot.y > T.ceiling_of(realm)
+		if shot.life_left <= 0 or off_screen or out_of_realm:
+			shot.pop()
+	_prune_shots()
+
+
+func _prune_shots() -> void:
+	var kept := []
+	for s in shots:
+		if is_instance_valid(s) and s.is_live:
+			kept.append(s)
+	shots = kept
+
+
+func _check_shots() -> void:
+	for s in shots:
+		var shot: Shot = s
+		if not shot.is_live:
+			continue
+		for e in generator.entities:
+			var entity: Entity = e
+			if not is_instance_valid(entity) or not entity.is_live:
+				continue
+			if _shot_hits(shot, entity):
+				shot.pop()
+				break
+		if state != State.RUNNING:
+			return
+	_prune_shots()
+
+
+## Handles a shot touching an entity. Returns true if the shot is used up.
+func _shot_hits(shot: Shot, entity: Entity) -> bool:
+	var p := shot.point()
+	match entity.kind:
+		Entity.Kind.SERPENT:
+			var index := entity.part_index(p, shot.radius)
+			if index < 0:
+				return false
+			if index == 0:
+				_smash(entity)
+			else:
+				_dust(p)
+			return true
+		Entity.Kind.MINE, Entity.Kind.BIRD, Entity.Kind.STALACTITE, Entity.Kind.SKULL:
+			if not entity.touches(p, shot.radius):
+				return false
+			_smash(entity)
+			return true
+		Entity.Kind.QUETZAL:
+			if not entity.touches(p, shot.radius):
+				return false
+			_catch_quetzal(entity)
+			return true
+		Entity.Kind.WALKER, Entity.Kind.FLYER:
+			if not entity.touches(p, shot.radius) or now < entity.hurt_until:
+				return false
+			_hit_alien(entity)
+			return true
+		Entity.Kind.LASER:
+			if not entity.touches(p, shot.radius):
+				return false
+			_fizzle(entity)
+			return true
+		Entity.Kind.MAIZE, Entity.Kind.WISP:
+			if entity.touches(p, shot.radius):
+				_collect(entity)
+			return false
+		Entity.Kind.HOOP, Entity.Kind.RING:
+			var crossed := shot.previous.x < entity.x and shot.x >= entity.x
+			if crossed and absf(shot.y - entity.y) < entity.radius:
+				if entity.kind == Entity.Kind.HOOP:
+					_score_hoop(entity)
+				else:
+					_score_ring(entity)
+			return false
+	return false
+
+
+func _pop_all_shots() -> void:
+	for s in shots:
+		if is_instance_valid(s):
+			s.pop()
+	shots = []
+
+
+func _register_hit() -> void:
+	if not rapid_fire:
+		return
+	combo += 1
+	combo_time_left = T.COMBO_WINDOW
+
+
+func _update_combo(dt: float) -> void:
+	if combo <= 0:
+		return
+	combo_time_left -= dt
+	if combo_time_left <= 0:
+		combo = 0
+
+
+func _muzzle_flash(p: Vector2, angle: float) -> void:
+	var f := Art.sprite(Art.tex("ringGlow"), true)
+	f.position = T.v(p.x, p.y)
+	f.rotation = -(angle - PI / 2)
+	f.scale = Vector2(0.3, 0.3)
+	f.z_index = T.z(12)
+	world.add_child(f)
+	var tw := f.create_tween().set_parallel()
+	tw.tween_property(f, "scale", Vector2(0.45, 0.45), 0.09)
+	tw.tween_property(f, "modulate:a", 0.0, 0.09)
+	tw.chain().tween_callback(f.queue_free)
+
+
+## A quick ring where your finger touched, so every tap visibly registers. `p` is a screen point.
+func _tap_ripple(p: Vector2) -> void:
+	var ring := Line2D.new()
+	var pts := PackedVector2Array()
+	for i in 25:
+		var a := TAU * i / 24.0
+		pts.append(Vector2(cos(a), sin(a)) * 14.0)
+	ring.points = pts
+	ring.width = 3
+	ring.default_color = Color.WHITE
+	ring.position = p
+	ring.z_index = 10
+	overlay.add_child(ring)
+	var tw := ring.create_tween().set_parallel()
+	tw.tween_property(ring, "scale", Vector2(2.2, 2.2), 0.25)
+	tw.tween_property(ring, "modulate:a", 0.0, 0.25)
+	tw.chain().tween_callback(ring.queue_free)
+
+
+# MARK: Robot birds (above only)
+
+func _update_birds(dt: float) -> void:
+	if bird_warning_left > 0:
+		bird_warning_left -= dt
+		if bird_warning_left < 0.35 and is_nan(bird_locked_y):
+			bird_locked_y = player.y
+		var yy := player.y if is_nan(bird_locked_y) else bird_locked_y
+		var ys := []
+		for o in bird_offsets:
+			ys.append(clampf(yy + o, T.floor_of(realm) + 50, T.ceiling_of(realm) - 50))
+		var screen_ys := []
+		for v in ys:
+			screen_ys.append(v - cam.y)
+		hud.set_warnings(screen_ys)
+		if bird_warning_left <= 0:
+			for i in ys.size():
+				var b := Entity.bird()
+				b.velocity.x = -(380 + 260 * difficulty)
+				generator.add(b, view_right + 120 + i * 90, ys[i])
+			hud.set_warnings([])
+			bird_locked_y = NAN
+			bird_countdown = randf_range(5, 10) * (1 - 0.55 * difficulty) / T.BIRD_RATE
+	else:
+		bird_countdown -= dt
+		if bird_countdown <= 0:
+			bird_warning_left = T.BIRD_WARNING_TIME
+			Sfx.play("warning")
+			Save.buzz(20)
+			bird_offsets = _volley_offsets()
+
+
+func _volley_offsets() -> Array:
+	var count := 1
+	if difficulty > 0.35 and randf() < 0.5:
+		count += 1
+	if difficulty > 0.7 and randf() < 0.5:
+		count += 1
+	match count:
+		1: return [0.0]
+		2: return [0.0, (150.0 if randf() < 0.5 else -150.0)]
+	return [-160.0, 0.0, 160.0]
+
+
+func _announce_speed_tier() -> void:
+	var tier := mini(5, int(difficulty * 5))
+	if tier <= speed_tier:
+		return
+	speed_tier = tier
+	hud.show_banner("FASTER!", "Speed level %d" % (tier + 1), 0.8)
+	Sfx.play("faster")
+	Save.buzz(25)
+
+
+# MARK: Entity behaviour
+
+func _update_entities(dt: float) -> void:
+	for e in generator.entities:
+		var entity: Entity = e
+		if not is_instance_valid(entity) or not entity.is_live:
+			continue
+		match entity.kind:
+			Entity.Kind.BIRD:
+				entity.x += entity.velocity.x * dt
+			Entity.Kind.SERPENT:
+				entity.timer += dt
+				entity.x += entity.velocity.x * dt
+				_layout_serpent(entity)
+			Entity.Kind.SKULL:
+				entity.timer += dt
+				entity.x += entity.velocity.x * dt
+				entity.y = entity.base_y + sin(entity.timer * 2.2 + entity.phase) * 55
+			Entity.Kind.WISP:
+				entity.timer += dt
+				entity.y = entity.base_y + sin(entity.timer * 3 + entity.phase) * 8
+			Entity.Kind.STALACTITE:
+				_update_stalactite(entity, dt)
+			Entity.Kind.QUETZAL:
+				entity.timer += dt
+				if entity.x > view_right + 20:
+					entity.base_y = clampf(player.y + entity.phase * 110, T.floor_of(realm) + 90, T.ceiling_of(realm) - 90)
+				entity.x -= 170 * dt
+				entity.y = entity.base_y + sin(entity.timer * 3.4) * 26
+			Entity.Kind.MINE:
+				if entity.bob > 0 or entity.velocity.x != 0:
+					entity.timer += dt
+					entity.x += entity.velocity.x * dt
+					if entity.bob > 0:
+						entity.y = entity.base_y + sin(entity.timer * entity.bob_speed + entity.phase) * entity.bob
+			Entity.Kind.WALKER:
+				_update_walker(entity, dt)
+			Entity.Kind.FLYER:
+				_update_flyer(entity, dt)
+			Entity.Kind.LASER:
+				_update_laser(entity, dt)
+
+
+## Waves the serpent's parts as a travelling wave so it slithers through the cave.
+func _layout_serpent(serpent: Entity) -> void:
+	var spacing := T.SERPENT_SPACING
+	var max_wave := (T.ceiling_of(realm) - T.floor_of(realm)) / 2 - 60
+	var amplitude := minf(T.SERPENT_WAVE, max_wave)
+	var t := serpent.timer * T.SERPENT_WAVE_SPEED + serpent.phase
+	var wave_per_part := 0.42
+	for i in serpent.parts.size():
+		var part: Node2D = serpent.parts[i]
+		var px := 0.0 if i == 0 else 58.0 + (i - 1) * spacing
+		var py := amplitude * sin(t - wave_per_part * i)
+		part.position = T.v(px, py)
+		var ahead := amplitude * sin(t - wave_per_part * (i - 1))
+		var tilt := -atan((ahead - py) / spacing)
+		part.rotation = -(tilt * 0.8 if i == 0 else tilt)
+
+
+## Shakes when you get close, then drops and shatters on the cave floor.
+func _update_stalactite(e: Entity, dt: float) -> void:
+	if not e.is_triggered:
+		if e.x - player.x < T.STALACTITE_TRIGGER_DISTANCE:
+			e.is_triggered = true
+			Sfx.play("crack")
+			e.timer = 0.3
+			var tw := e.spr.create_tween().set_loops(5)
+			tw.tween_property(e.spr, "position:x", 3.0, 0.03)
+			tw.tween_property(e.spr, "position:x", 0.0, 0.03)
+		return
+	if e.timer > 0:
+		e.timer -= dt
+		return
+	e.velocity.y -= 2200 * dt
+	e.y += e.velocity.y * dt
+	if e.hit_center().y <= T.floor_of(realm) + 10:
+		e.is_live = false
+		_dust(Vector2(e.x, T.floor_of(realm) + 10))
+		var tw := e.create_tween().set_parallel()
+		tw.tween_property(e, "modulate:a", 0.0, 0.15)
+		tw.tween_property(e, "scale:y", 0.3, 0.15)
+		tw.chain().tween_callback(e.queue_free)
+
+
+# MARK: Quetzal rush
+
+func _catch_quetzal(q: Entity) -> void:
+	q.is_live = false
+	var tw := q.create_tween().set_parallel()
+	tw.tween_property(q, "position", q.position + Vector2(260, -200), 0.6)
+	tw.tween_property(q, "modulate:a", 0.0, 0.6)
+	tw.chain().tween_callback(q.queue_free)
+	_popcorn_burst(q.point(), 10, 1.4)
+	score += T.QUETZAL_POINTS * multiplier
+	_pop_text("+%d" % (T.QUETZAL_POINTS * multiplier), Vector2(q.x, q.y + 40), Color(0.4, 1, 0.85))
+	var was_rushing := is_rushing
+	rush_time_left = T.RUSH_DURATION
+	if not was_rushing:
+		hud.show_banner("QUETZAL RUSH!", "Corn, corn and more corn", 1.6)
+		_start_rush_streaks()
+	Sfx.play("powerup")
+	Save.buzz(40)
+
+
+func _update_rush(dt: float) -> void:
+	generator.allow_quetzal = not is_rushing and tutorial_step < 0
+	generator.bonus_mode = is_rushing
+	if is_rushing:
+		rush_time_left -= dt
+		if rush_time_left <= 0:
+			_end_rush()
+	var target := T.RUSH_SPEED if is_rushing else 1.0
+	rush_factor += (target - rush_factor) * minf(1, dt * 3)
+	if not is_rushing:
+		return
+	for e in generator.entities:
+		var entity: Entity = e
+		if not is_instance_valid(entity) or not entity.is_live or entity.kind != Entity.Kind.MAIZE:
+			continue
+		var dx := player.x - entity.x
+		var dy := player.y - entity.y
+		var d := T.hyp(dx, dy)
+		if d < 260 and d > 1:
+			var pull := minf(dt * 1100 / d, 1)
+			entity.x += dx * pull
+			entity.y += dy * pull
+
+
+func _end_rush() -> void:
+	rush_time_left = 0
+	player.invulnerable_until = now + 1.2
+	player.blink(1.2)
+	if rush_streaks:
+		rush_streaks.emitting = false
+		var s := rush_streaks
+		rush_streaks = null
+		get_tree().create_timer(1.0).timeout.connect(s.queue_free)
+
+
+func _start_rush_streaks() -> void:
+	if rush_streaks:
+		rush_streaks.queue_free()
+	var s := CPUParticles2D.new()
+	s.texture = Art.tex("rainDrop")
+	s.color = Color(0.45, 1, 0.9, 0.55)
+	s.material = Art.add_material
+	s.amount = 40
+	s.lifetime = 0.45
+	s.direction = Vector2.LEFT
+	s.spread = 0
+	s.gravity = Vector2.ZERO
+	s.initial_velocity_min = 2100
+	s.initial_velocity_max = 3100
+	s.particle_flag_align_y = true
+	s.scale_amount_min = 0.9
+	s.scale_amount_max = 1.9
+	s.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	s.emission_rect_extents = Vector2(1, view.y / 2)
+	s.position = Vector2(view.x + 40, view.y / 2)
+	s.z_index = 5
+	overlay.add_child(s)
+	rush_streaks = s
+
+
+# MARK: Aliens
+
+func _can_shoot(a: Entity) -> bool:
+	return a.x < view_right - 90 and a.x > player.x + 240 and absf(a.y - cam.y) < view.y / 2 - 30
+
+
+var _burst_extra: int:
+	get:
+		if difficulty < 0.4:
+			return 0
+		return mini(T.LASER_BURST, 1 + int((difficulty - 0.4) / 0.3))
+
+
+## Runs an alien's gun: cooldown, a visible charge-up, then a laser or a quick burst. True while busy.
+func _update_gun(a: Entity, dt: float, idle: String, lit: String, speed: float, laser_scale: float) -> bool:
+	var glow := a.charge_glow
+	if a.charge_left > 0 or a.burst_left > 0:
+		_steer_aim(a, dt)
+	else:
+		a.aim *= maxf(0, 1 - dt * 4)
+	if a.kind == Entity.Kind.WALKER:
+		a.gun_node.rotation = a.aim
+	if a.burst_left > 0:
+		a.cooldown -= dt
+		if a.cooldown <= 0:
+			_fire_laser(a, speed, laser_scale)
+			a.burst_left -= 1
+			a.cooldown = 0.16 if a.burst_left > 0 else 1.3
+			if a.burst_left == 0:
+				a.gun_sprite.texture = Art.tex(idle)
+				glow.modulate.a = 0
+		return true
+	if a.charge_left > 0:
+		a.charge_left -= dt
+		var progress := 1.0 - maxf(a.charge_left, 0) / T.LASER_CHARGE
+		a.gun_sprite.texture = Art.tex(lit if int(a.charge_left / 0.08) % 2 == 0 else idle)
+		glow.modulate.a = minf(1, 0.2 + progress)
+		glow.scale = Vector2.ONE * (0.3 + 0.9 * progress)
+		if a.charge_left <= 0:
+			_fire_laser(a, speed, laser_scale)
+			a.shots_left -= 1
+			a.burst_left = _burst_extra
+			if a.burst_left > 0:
+				a.cooldown = 0.16
+				return true
+			a.gun_sprite.texture = Art.tex(idle)
+			glow.modulate.a = 0
+			a.cooldown = 1.2
+			return false
+		return true
+	a.cooldown -= dt
+	if a.cooldown <= 0 and a.shots_left > 0 and _can_shoot(a):
+		a.charge_left = T.LASER_CHARGE
+		Sfx.play("charge")
+		return true
+	return false
+
+
+func _steer_aim(a: Entity, dt: float) -> void:
+	var m := a.gun_point(a.muzzle)
+	var dx := m.x - player.x
+	var dy := player.y - m.y
+	var want := clampf(atan2(dy, maxf(dx, 1)), -a.aim_limit, a.aim_limit)
+	var turn := dt * 2.5
+	a.aim += clampf(want - a.aim, -turn, turn)
+
+
+func _fire_laser(a: Entity, speed: float, s: float) -> void:
+	var m := a.gun_point(a.muzzle)
+	var direction := Vector2(-cos(a.aim), sin(a.aim))
+	var l := Entity.laser(direction, s)
+	l.velocity = Vector2(direction.x * speed + scroll_speed, direction.y * speed)
+	generator.add(l, m.x, m.y)
+	_muzzle_flash(m, atan2(direction.y, direction.x))
+	Sfx.play("laser")
+
+
+func _update_walker(w: Entity, dt: float) -> void:
+	var charging := _update_gun(w, dt, "alienWalk", "alienWalkFire", T.LASER_SPEED, 1.1)
+	if charging:
+		w.leg_front.rotation *= 0.8
+		w.leg_back.rotation *= 0.8
+		w.y = w.base_y
+		return
+	w.timer += dt
+	w.x += w.velocity.x * dt
+	var stride := w.timer * 6 + w.phase
+	w.leg_front.rotation = -sin(stride) * 0.3
+	w.leg_back.rotation = sin(stride) * 0.3
+	w.y = w.base_y + absf(cos(stride)) * 4
+
+
+func _update_flyer(f: Entity, dt: float) -> void:
+	f.timer += dt
+	if f.hover_left < 0:
+		f.x += f.velocity.x * dt
+		f.y += f.velocity.y * dt
+		if f.x > view_right + 200 or f.y > cam.y + view.y:
+			f.is_live = false
+			f.queue_free()
+		return
+	var wave := 70 * sin(f.timer * 1.2 + f.phase)
+	var want_y := clampf(player.y + wave, T.floor_of(realm) + 90, T.ceiling_of(realm) - 90)
+	if not f.is_triggered:
+		if f.x > view_right + 20:
+			f.y = want_y
+			f.base_y = want_y
+		if f.x < view_left + view.x * 0.82:
+			f.is_triggered = true
+			f.hover_left = T.FLYER_HOVER
+			f.cooldown = 0.25
+		return
+	f.x += scroll_speed * dt
+	var pull := clampf((want_y - f.base_y) * 1.5, -150, 150)
+	f.base_y += pull * dt
+	f.y = f.base_y + sin(f.timer * 3.2) * 10
+	var charging := _update_gun(f, dt, "alienFly", "alienFlyFire", T.LASER_SPEED * 1.25, 0.77)
+	# the whole flyer tilts to aim, with a gentle rock on top
+	f.zrot = -f.aim + 0.06 * sin(f.timer * 3.4)
+	f.hover_left -= dt
+	var done_shooting := f.shots_left <= 0 and f.cooldown <= 0.6
+	if (f.hover_left <= 0 or done_shooting) and not charging:
+		f.hover_left = -1
+		f.velocity = Vector2(scroll_speed + 380, 260)
+		f.charge_glow.modulate.a = 0
+
+
+func _update_laser(l: Entity, dt: float) -> void:
+	l.x += l.velocity.x * dt
+	l.y += l.velocity.y * dt
+	if l.y < T.floor_of(realm) + 4:
+		_fizzle(l)
+	elif l.x < view_left - 60 or l.x > view_right + 60 or l.y > T.ceiling_of(realm) + 40:
+		l.is_live = false
+		l.queue_free()
+
+
+func _check_alien(a: Entity) -> void:
+	if ball_in_flight and a.touches(ball.point(), ball.radius):
+		if now < a.hurt_until:
+			return
+		ball.reflect(a.hit_center(), a.radius, scroll_speed)
+		_hit_alien(a)
+	elif a.touches(player.point(), T.PLAYER_RADIUS):
+		if is_rushing:
+			_smash(a)
+		else:
+			_hurt_player()
+
+
+func _check_laser(l: Entity) -> void:
+	if ball_in_flight and l.touches(ball.point(), ball.radius):
+		_fizzle(l)
+	elif l.touches(player.point(), T.PLAYER_RADIUS):
+		_fizzle(l)
+		_hurt_player()
+
+
+## A walker takes two hits: the first cracks it, flashes it white and cancels its charge.
+func _hit_alien(a: Entity) -> void:
+	a.health -= 1
+	if a.health > 0:
+		a.hurt_until = now + 0.25
+		a.charge_left = 0
+		a.burst_left = 0
+		a.cooldown = maxf(a.cooldown, 0.7)
+		a.gun_sprite.texture = Art.tex("alienWalk" if a.kind == Entity.Kind.WALKER else "alienFly")
+		a.charge_glow.modulate.a = 0
+		a.gun_sprite.modulate = Color(4, 4, 4)
+		a.gun_sprite.create_tween().tween_property(a.gun_sprite, "modulate", Color.WHITE, 0.2)
+		a.x += 18
+		Sfx.play("crack")
+		_register_hit()
+		_pop_text("CRACK!", Vector2(a.x, a.y + 80), Color.WHITE)
+		Save.buzz(10)
+		return
+	_smash(a)
+
+
+## Green blast, and the cracked dome tumbles to the ground.
+func _wreck(a: Entity) -> void:
+	var c := a.hit_center()
+	var boom := Flipbook.burst(Art.frames("alienBoom", 9), 0.04)
+	boom.position = T.v(c.x, c.y)
+	boom.z_index = T.z(20)
+	boom.scale = Vector2(1.1, 1.1)
+	boom.material = Art.add_material
+	world.add_child(boom)
+	var dome := Sprite2D.new()
+	dome.texture = Art.tex("alienCrashed")
+	dome.position = T.v(c.x, c.y)
+	dome.scale = Vector2.ONE * a.scale.x * 0.75
+	dome.z_index = a.z_index
+	world.add_child(dome)
+	var drop := maxf(c.y - (T.floor_of(realm) + 45), 0)
+	var duration := 0.25 + drop / 900.0
+	var tw := dome.create_tween()
+	tw.tween_property(dome, "position", dome.position + Vector2(60, drop), duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(dome, "rotation", 0.8, duration)
+	tw.tween_interval(0.6)
+	tw.tween_property(dome, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(dome.queue_free)
+	a.queue_free()
+
+
+func _fizzle(l: Entity) -> void:
+	l.is_live = false
+	var tw := l.create_tween().set_parallel()
+	tw.tween_property(l, "modulate:a", 0.0, 0.1)
+	tw.tween_property(l, "scale", l.scale * 0.2, 0.1)
+	tw.chain().tween_callback(l.queue_free)
+	var c := l.hit_center()
+	var spark := Art.sprite(Art.tex("laserGlow"), true)
+	spark.position = T.v(c.x, c.y)
+	spark.z_index = T.z(12)
+	spark.scale = Vector2(0.4, 0.4)
+	world.add_child(spark)
+	var st := spark.create_tween().set_parallel()
+	st.tween_property(spark, "scale", Vector2(1.1, 1.1), 0.15)
+	st.tween_property(spark, "modulate:a", 0.0, 0.15)
+	st.chain().tween_callback(spark.queue_free)
+
+
+# MARK: Collisions
+
+func _check_collisions() -> void:
+	for e in generator.entities:
+		var entity: Entity = e
+		if not is_instance_valid(entity) or not entity.is_live:
+			continue
+		if entity.kind == Entity.Kind.SERPENT:
+			_check_serpent(entity)
+		elif entity.is_alien:
+			_check_alien(entity)
+		elif entity.kind == Entity.Kind.LASER:
+			_check_laser(entity)
+		elif entity.is_hazard:
+			if ball_in_flight and entity.touches(ball.point(), ball.radius):
+				ball.reflect(entity.hit_center(), entity.radius, scroll_speed)
+				_smash(entity)
+			elif entity.touches(player.point(), T.PLAYER_RADIUS):
+				if is_rushing:
+					_smash(entity)
+				else:
+					_hurt_player()
+		else:
+			match entity.kind:
+				Entity.Kind.MAIZE, Entity.Kind.WISP:
+					var by_player := entity.touches(player.point(), T.PLAYER_RADIUS)
+					var by_ball := ball_in_flight and entity.touches(ball.point(), ball.radius)
+					if by_player or by_ball:
+						_collect(entity)
+				Entity.Kind.QUETZAL:
+					var by_player := entity.touches(player.point(), T.PLAYER_RADIUS)
+					var by_ball := ball_in_flight and entity.touches(ball.point(), ball.radius)
+					if by_player or by_ball:
+						_catch_quetzal(entity)
+				Entity.Kind.HOOP, Entity.Kind.RING:
+					if ball_in_flight:
+						var crossed := ball.previous.x < entity.x and ball.x >= entity.x
+						if crossed and absf(ball.y - entity.y) < entity.radius:
+							if entity.kind == Entity.Kind.HOOP:
+								_score_hoop(entity)
+							else:
+								_score_ring(entity)
+		if state != State.RUNNING:
+			return
+
+
+func _check_serpent(s: Entity) -> void:
+	var index := s.part_index(ball.point(), ball.radius) if ball_in_flight else -1
+	if index >= 0:
+		ball.reflect(s.part_center(index), float(s.part_radii[index]), scroll_speed)
+		if index == 0:
+			_smash(s)
+		else:
+			Save.buzz(6)
+	elif s.touches(player.point(), T.PLAYER_RADIUS):
+		_hurt_player()
+
+
+func _smash(e: Entity) -> void:
+	Sfx.play("alienboom" if e.is_alien else "smash")
+	e.is_live = false
+	_register_hit()
+	var points := e.smash_points * multiplier
+	var at := e.point()
+	if e.is_alien:
+		_wreck(e)
+	elif e.parts.is_empty():
+		var tw := e.create_tween().set_parallel()
+		tw.tween_property(e, "modulate:a", 0.0, 0.15)
+		tw.tween_property(e, "scale", e.scale * 1.4, 0.15)
+		tw.chain().tween_callback(e.queue_free)
+		_explode(e.hit_center())
+	else:
+		var n := e.parts.size()
+		for i in n:
+			_explode(e.part_center(i), 0.6 if i == 0 else 0.3, 0.04 * i)
+		var tw := e.create_tween()
+		tw.tween_interval(0.04 * n)
+		tw.tween_property(e, "modulate:a", 0.0, 0.15)
+		tw.tween_callback(e.queue_free)
+	score += points
+	_pop_text("+%d" % points, at, Color(1, 0.85, 0.2))
+	Save.buzz(15)
+
+
+func _collect(e: Entity) -> void:
+	e.is_live = false
+	if e.kind == Entity.Kind.MAIZE:
+		_pop_maize(e)
+	else:
+		var tw := e.create_tween().set_parallel()
+		tw.tween_property(e, "position:y", e.position.y - 30, 0.2)
+		tw.tween_property(e, "modulate:a", 0.0, 0.2)
+		tw.chain().tween_callback(e.queue_free)
+	if e.kind == Entity.Kind.WISP:
+		Sfx.play("wisp")
+		score += T.WISP_POINTS * multiplier
+		soul = minf(1, soul + T.SOUL_PER_WISP)
+		hud.set_soul(soul)
+	else:
+		score += T.MAIZE_POINTS * multiplier
+		var pattern := generator.maize_collected(e)
+		if not pattern.is_empty():
+			var bonus: int = T.PERFECT_BONUS_PER_MAIZE * int(pattern[1]) * multiplier
+			score += bonus
+			var title := "PERFECT" if pattern[0] == "BLOCK" else "PERFECT %s" % pattern[0]
+			_pop_text("%s! +%d" % [title, bonus], Vector2(player.x + 60, player.y + 70), Color(1, 0.88, 0.3))
+			_popcorn_burst(e.point(), 14, 1.8)
+			Save.buzz(15)
+
+
+# MARK: Popcorn
+
+func _pop_maize(m: Entity) -> void:
+	Sfx.pop()
+	var base := m.scale
+	var tw := m.create_tween()
+	tw.tween_property(m, "scale", Vector2(base.x * 1.5, base.y * 0.6), 0.04)
+	tw.tween_property(m, "scale", Vector2(base.x * 1.2, base.y * 1.44), 0.05)
+	tw.tween_property(m, "scale", Vector2(0.01, 0.01), 0.06)
+	tw.parallel().tween_property(m, "modulate:a", 0.0, 0.06)
+	tw.tween_callback(m.queue_free)
+	var flash := Sprite2D.new()
+	flash.texture = Art.tex("popFlash")
+	flash.position = m.position
+	flash.z_index = T.z(13)
+	flash.scale = Vector2(0.26, 0.26)
+	flash.rotation = randf_range(0, PI / 4)
+	world.add_child(flash)
+	var ft := flash.create_tween().set_parallel()
+	ft.tween_property(flash, "scale", Vector2(0.95, 0.95), 0.1)
+	ft.tween_property(flash, "modulate:a", 0.0, 0.12)
+	ft.chain().tween_callback(flash.queue_free)
+	_popcorn_burst(m.point(), randi_range(3, 5), 1)
+	if now - last_pop_haptic > 0.05:
+		last_pop_haptic = now
+		Save.buzz(4)
+
+
+func _popcorn_burst(p: Vector2, pieces: int, spread: float) -> void:
+	for i in pieces:
+		var piece := Sprite2D.new()
+		piece.texture = Art.tex("popcorn%02d" % randi_range(1, 3))
+		piece.position = T.v(p.x, p.y)
+		piece.z_index = T.z(13)
+		var s := randf_range(0.47, 0.8)
+		piece.scale = Vector2(s, s)
+		piece.rotation = randf_range(0, TAU)
+		world.add_child(piece)
+		var dx := randf_range(-40, 70) * spread + scroll_speed * 0.25
+		var up := randf_range(40, 95) * spread
+		var fall := randf_range(120, 220)
+		var start := piece.position
+		var mid := start + Vector2(dx * 0.45, -up)
+		var end := mid + Vector2(dx * 0.55, up + fall)
+		var tw := piece.create_tween()
+		tw.tween_property(piece, "position", mid, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(piece, "position", end, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(piece, "modulate:a", 0.0, 0.27).set_delay(0.23)
+		tw.tween_callback(piece.queue_free)
+		piece.create_tween().tween_property(piece, "rotation", piece.rotation + randf_range(-7, 7), 0.72)
+
+
+func _score_hoop(e: Entity) -> void:
+	Sfx.play("hoop")
+	e.is_live = false
+	_register_hit()
+	var points := T.HOOP_POINTS * multiplier
+	score += points
+	_pop_text("HOOP! +%d" % points, Vector2(e.x, e.y + 60), Color(0.5, 0.9, 1))
+	var tw := e.create_tween()
+	tw.tween_property(e, "scale", e.scale * 1.3, 0.1)
+	tw.tween_property(e, "scale", e.scale, 0.15)
+	_light_glow(e)
+	Save.buzz(8)
+
+
+func _light_glow(e: Entity) -> void:
+	if e.glow == null:
+		return
+	var g := e.glow
+	var pulse = g.get_meta("pulse", null)
+	if pulse is Tween and pulse.is_valid():
+		pulse.kill()
+	g.modulate.a = 1
+	var tw := g.create_tween().set_parallel()
+	tw.tween_property(g, "scale", Vector2(1.6, 1.6), 0.5)
+	tw.tween_property(g, "modulate:a", 0.6, 0.4).set_delay(0.3)
+
+
+func _score_ring(e: Entity) -> void:
+	Sfx.play("ring")
+	e.is_live = false
+	_register_hit()
+	rings_scored += 1
+	var points := T.RING_POINTS * multiplier
+	score += points
+	hud.set_rings_scored(rings_scored)
+	_pop_text("RING %d/%d  +%d" % [rings_scored, rings_needed, points], Vector2(e.x, e.y + 100), Color(0.45, 1, 0.85))
+	_light_glow(e)
+	e.spr.modulate = Color(0.5, 1, 0.9).lerp(Color.WHITE, 0.5)
+	Save.buzz(8)
+	if rings_scored >= rings_needed:
+		_rise_to_surface()
+
+
+# MARK: Day cycle and eclipse
+
+func _time_of_day_changed(phase: String) -> void:
+	if phase == "dawn":
+		days_completed += 1
+		var bonus := T.DAY_BONUS * days_completed
+		score += bonus
+		var sign_info := MayaDays.sign_for(days_completed + 1)
+		hud.show_banner("DAY %d · %s" % [days_completed + 1, String(sign_info[0]).to_upper()],
+			"%s. You survived a whole day!  +%d" % [sign_info[1], bonus], 2.2)
+		Sfx.play("day")
+		Save.buzz(30)
+	hud.set_day(days_completed + 1, Background.DISPLAY[phase])
+	if phase == "midday" and days_completed + 1 >= T.ECLIPSE_FROM_DAY and tutorial_step < 0 and randf() < T.ECLIPSE_CHANCE:
+		eclipse_due = 4.0
+
+
+func _update_eclipse(dt: float) -> void:
+	if eclipse_due >= 0:
+		eclipse_due -= dt
+		if eclipse_due < 0:
+			if realm == T.ABOVE and weather.storminess < 0.1:
+				_start_eclipse()
+	if not is_eclipse:
+		background.eclipse = 0
+		return
+	eclipse_time_left -= dt
+	var elapsed := T.ECLIPSE_SECONDS - eclipse_time_left
+	var ramp := clampf(minf(elapsed / 2.5, maxf(0, eclipse_time_left) / 2.5), 0, 1)
+	background.eclipse = ramp * ramp * (3 - 2 * ramp)
+	if eclipse_time_left <= 0:
+		eclipse_time_left = 0
+		background.eclipse = 0
+		hud.show_banner("THE SUN RETURNS", "", 1.2)
+
+
+func _start_eclipse() -> void:
+	eclipse_time_left = T.ECLIPSE_SECONDS
+	hud.show_banner("ECLIPSE!", "The sun is devoured: everything scores double", 2.2)
+	Sfx.play("warning")
+	Save.buzz(40)
+
+
+# MARK: Damage and death
+
+func _hurt_player() -> void:
+	if state != State.RUNNING or now < player.invulnerable_until or is_rushing:
+		return
+	combo = 0
+	if realm == T.ABOVE:
+		_fall_to_underworld()
+	else:
+		_die("Taken by Xibalba")
+
+
+func _die(reason: String) -> void:
+	if state == State.DEAD:
+		return
+	background.stop_clock()
+	_pop_all_shots()
+	state = State.DEAD
+	dead_time = 0
+	fly_touches.clear()
+	key_fly = false
+	ball_in_flight = false
+	ball.visible = false
+	var ghost_death := player.is_ghost
+	if ghost_death:
+		player.die_as_ghost()
+		var t := create_tween()
+		t.tween_interval(Player.GHOST_DEATH_PLUNGE_AT)
+		t.tween_callback(func():
+			Sfx.play("fall")
+			Save.buzz(60))
+	else:
+		player.die()
+		_explode(player.point())
+		Save.buzz(60)
+	var best := Save.best_score
+	var is_new_best := score > best
+	if is_new_best:
+		Save.best_score = score
+	var day := days_completed + 1
+	if day > Save.best_day:
+		Save.best_day = day
+	hud.set_warnings([])
+	hud.clear_for_game_over()
+	menus.set_pause_button(false)
+	var final_score := score
+	var distance := metres
+	Sfx.play("gameover")
+	var tw := create_tween()
+	tw.tween_interval(1.9 if ghost_death else 0.9)
+	tw.tween_callback(func():
+		menus.show_game_over("NEW BEST!" if is_new_best else "GAME OVER", reason, final_score, distance, day, maxi(best, final_score))
+		if is_new_best:
+			Sfx.play("newbest"))
+
+
+# MARK: Effects
+
+func _explode(p: Vector2, s := 0.6, delay := 0.0) -> void:
+	var boom := Flipbook.new()
+	boom.texture = Art.tex("boom01")
+	boom.position = T.v(p.x, p.y)
+	boom.scale = Vector2(s, s)
+	boom.z_index = T.z(20)
+	boom.visible = delay <= 0
+	boom.finished.connect(boom.queue_free)
+	world.add_child(boom)
+	if delay > 0:
+		var tw := boom.create_tween()
+		tw.tween_interval(delay)
+		tw.tween_callback(func():
+			boom.visible = true
+			boom.play(Art.frames("boom", 8), 0.035, false))
+	else:
+		boom.play(Art.frames("boom", 8), 0.035, false)
+
+
+func _dust(p: Vector2) -> void:
+	var puff := Flipbook.burst(Art.frames("boom", 8), 0.03)
+	puff.position = T.v(p.x, p.y)
+	puff.scale = Vector2(0.5, 0.5)
+	puff.z_index = T.z(20)
+	puff.modulate = Color(0.45, 0.3, 0.2).lerp(Color.WHITE, 0.2)
+	world.add_child(puff)
+
+
+func _ring_burst(p: Vector2) -> void:
+	var g := Art.sprite(Art.tex("ringGlow"), true)
+	g.position = T.v(p.x, p.y)
+	g.rotation = -PI / 2
+	g.z_index = T.z(19)
+	world.add_child(g)
+	var tw := g.create_tween().set_parallel()
+	tw.tween_property(g, "scale", Vector2(4, 4), 0.6)
+	tw.tween_property(g, "modulate:a", 0.0, 0.6)
+	tw.chain().tween_callback(g.queue_free)
+
+
+func _pop_text(text: String, p: Vector2, color: Color) -> void:
+	var l := Art.label(text, 24, color)
+	l.z_index = T.z(50)
+	world.add_child(l)
+	Art.place_label(l, T.v(p.x, p.y))
+	var tw := l.create_tween().set_parallel()
+	tw.tween_property(l, "position:y", l.position.y - 70, 0.8)
+	tw.tween_property(l, "modulate:a", 0.0, 0.4).set_delay(0.4)
+	tw.chain().tween_callback(l.queue_free)
+
+
+# MARK: Input
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touch_began(event.index, event.position)
+		else:
+			fly_touches.erase(event.index)
+	elif event is InputEventKey and not event.echo:
+		if event.keycode in [KEY_SPACE, KEY_W, KEY_UP]:
+			key_fly = event.pressed and state != State.DEAD and not is_game_paused
+			if event.pressed and state == State.READY and not menus.is_blocking:
+				start_run()
+		elif event.pressed and event.keycode in [KEY_ESCAPE, KEY_P]:
+			if is_game_paused:
+				menu_resume()
+			else:
+				pause_game()
+
+
+func _touch_began(index: int, p: Vector2) -> void:
+	if menus.consumes(p) or is_game_paused:
+		return
+	if tutorial_step >= 0 and hud.is_on_skip(p):
+		_finish_tutorial()
+		return
+	if state == State.READY:
+		start_run()
+	elif state == State.DEAD:
+		return
+	var fly_side := p.x > view.x / 2 if Save.swap_controls else p.x < view.x / 2
+	var world_point := Vector2(cam.x - view.x / 2 + p.x, cam.y + view.y / 2 - p.y)
+	if fly_side:
+		fly_touches[index] = true
+	else:
+		if tutorial_step == 1:
+			tutorial_taps += 1
+			hud.pulse()
+		if rapid_fire:
+			_fire_shot(world_point, p)
+		else:
+			_throw_ball(world_point)
+
+
+func start_run() -> void:
+	rapid_fire = Save.rapid_fire
+	state = State.RUNNING
+	start_x = player.x
+	run_speed = T.START_SPEED
+	speed_tier = 0
+	menus.hide_menu()
+	menus.set_pause_button(true)
+	hud.set_running(true)
+	hud.set_day(1, "Dawn")
+	if Save.tutorial_done:
+		generator.start(player.x + T.FIRST_SPAWN_DISTANCE, T.ABOVE)
+		background.start_clock()
+	else:
+		_start_tutorial()
+
+
+# MARK: First-run tutorial
+
+func _start_tutorial() -> void:
+	tutorial_step = 0
+	tutorial_progress = 0
+	player.invulnerable_until = INF
+	_show_tutorial_step()
+
+
+func _show_tutorial_step() -> void:
+	var swapped := Save.swap_controls
+	var fly_side := "RIGHT" if swapped else "LEFT"
+	var fire_side := "LEFT" if swapped else "RIGHT"
+	match tutorial_step:
+		0:
+			hud.show_tutorial(1, 3, "HOLD THE %s SIDE TO FLY" % fly_side, "Let go to drop back down", 1 if swapped else -1)
+		1:
+			hud.show_tutorial(2, 3, "TAP THE %s SIDE TO FIRE" % fire_side,
+				"Axol throws a ball wherever you tap" if rapid_fire else "Throw the ball, then catch it again", -1 if swapped else 1)
+			var offsets := [70.0, -60.0]
+			for i in offsets.size():
+				var target := Entity.mine()
+				var yy := clampf(player.y + offsets[i], T.floor_of(realm) + 80, T.ceiling_of(realm) - 80)
+				generator.add(target, view_right + 60 + i * 160, yy)
+		_:
+			hud.show_tutorial(3, 3, "DODGE HELMETS, POP MAIZE", "One hit sends you to the underworld", 0)
+			generator.start(player.x + 500, T.ABOVE)
+	Sfx.play("click")
+
+
+func _update_tutorial(dt: float) -> void:
+	if tutorial_step < 0:
+		return
+	match tutorial_step:
+		0:
+			if thrusting:
+				var before := tutorial_progress
+				tutorial_progress += dt
+				if int(before / 0.4) != int(tutorial_progress / 0.4):
+					hud.pulse()
+			if tutorial_progress >= 1.2:
+				_advance_tutorial()
+		1:
+			if tutorial_taps >= 3:
+				tutorial_progress += dt
+				if tutorial_progress >= 0.6:
+					_advance_tutorial()
+		_:
+			tutorial_progress += dt
+			if tutorial_progress >= 6:
+				_finish_tutorial()
+
+
+func _advance_tutorial() -> void:
+	tutorial_step += 1
+	tutorial_progress = 0
+	tutorial_taps = 0
+	Save.buzz(10)
+	_show_tutorial_step()
+
+
+func _finish_tutorial() -> void:
+	if tutorial_step < 0:
+		return
+	var skipped := tutorial_step < 2
+	tutorial_step = -1
+	Save.tutorial_done = true
+	hud.hide_tutorial()
+	if skipped:
+		generator.start(player.x + T.FIRST_SPAWN_DISTANCE, T.ABOVE)
+	player.invulnerable_until = now + 1
+	start_x = player.x
+	background.start_clock()
+	hud.show_banner("GO!", "Good luck, Axol", 1)
+	Sfx.play("day")
+
+
+# MARK: Pause and menus
+
+func pause_game() -> void:
+	if is_game_paused or not (state == State.RUNNING or state == State.FALLING or state == State.RISING):
+		return
+	is_game_paused = true
+	get_tree().paused = true
+	fly_touches.clear()
+	key_fly = false
+	Sfx.set_rain(0)
+	menus.set_pause_button(false)
+	menus.show_pause()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if not autoplay:
+			pause_game()
+
+
+func menu_pause() -> void:
+	pause_game()
+
+
+func menu_resume() -> void:
+	is_game_paused = false
+	get_tree().paused = false
+	menus.hide_menu()
+	menus.set_pause_button(true)
+
+
+func menu_play() -> void:
+	start_run()
+
+
+func menu_restart() -> void:
+	_restart(true)
+
+
+func menu_home() -> void:
+	_restart(false)
+
+
+func menu_reset_best() -> void:
+	Save.best_score = 0
+	Save.best_day = 0
+
+
+func _restart(playing: bool) -> void:
+	start_immediately = playing
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+# MARK: Automated play (CI smoke test and screenshots)
+
+func _autoplay(dt: float) -> void:
+	auto_clock += dt
+	if quit_at > 0 and auto_clock >= quit_at:
+		print("AUTOPLAY DONE at %.1f s, score %d, %d m, state %d" % [auto_clock, score, metres, state])
+		get_tree().quit(0)
+		return
+	if state == State.RUNNING:
+		# Steer toward a target height, with an eye on the nearest hazard, and keep firing.
+		if randf() < dt * 0.8:
+			auto_target_y = randf_range(T.floor_of(realm) + 60, minf(T.ceiling_of(realm) - 60, cam.y + view.y / 2 - 60))
+		key_fly = player.y < auto_target_y
+		auto_fire_clock -= dt
+		if auto_fire_clock <= 0:
+			auto_fire_clock = 0.12
+			var target := Vector2(player.x + 400, player.y)
+			var best_d := INF
+			for e in generator.entities:
+				if not is_instance_valid(e) or not e.is_live:
+					continue
+				if e.kind in [Entity.Kind.MAIZE, Entity.Kind.WISP]:
+					continue
+				var d: float = e.x - player.x
+				if d > 60 and d < view.x * 0.7 and d < best_d:
+					best_d = d
+					target = e.point()
+			var screen := Vector2(target.x - cam.x + view.x / 2, cam.y + view.y / 2 - target.y)
+			if rapid_fire:
+				_fire_shot(target, screen)
+			else:
+				_throw_ball(target)
+	# Scripted beats so every part of the game runs at least once.
+	_auto_event(3.0, func(): _shot("01_running"))
+	_auto_event(9.0, func(): _hurt_player_forced())
+	_auto_event(13.0, func(): _shot("02_xibalba"))
+	_auto_event(16.0, func(): _shot("03_xibalba_lords"))
+	_auto_event(20.0, func():
+		if realm == T.UNDERWORLD and state == State.RUNNING:
+			_rise_to_surface())
+	_auto_event(24.0, func(): weather.force_storm())
+	_auto_event(31.0, func(): _shot("04_storm"))
+	_auto_event(34.0, func():
+		if state == State.RUNNING and realm == T.ABOVE:
+			_start_eclipse())
+	_auto_event(39.0, func(): _shot("05_eclipse"))
+	_auto_event(45.0, func(): _shot("06_later"))
+	_auto_event(52.0, func(): _shot("07_aliens"))
+	_auto_event(58.0, func():
+		var q := Entity.quetzal()
+		generator.add(q, player.x + 200, player.y))
+	_auto_event(59.0, func(): _shot("08_rush"))
+	_auto_event(66.0, func():
+		player.invulnerable_until = 0
+		if state == State.RUNNING:
+			if realm == T.ABOVE:
+				_fall_to_underworld()
+			else:
+				_die("Taken by Xibalba"))
+	_auto_event(70.0, func():
+		if state == State.RUNNING:
+			player.invulnerable_until = 0
+			_die("Taken by Xibalba"))
+	_auto_event(73.0, func(): _shot("09_game_over"))
+
+
+func _auto_event(at: float, action: Callable) -> void:
+	if auto_clock >= at and not auto_events_done.has(at):
+		auto_events_done[at] = true
+		action.call()
+
+
+func _hurt_player_forced() -> void:
+	player.invulnerable_until = 0
+	if state == State.RUNNING:
+		_hurt_player()
+
+
+func _shot(name_of_shot: String) -> void:
+	print("AUTOPLAY %s: t=%.1f state=%d realm=%d score=%d metres=%d entities=%d" % [name_of_shot, auto_clock, state, realm, score, metres, generator.entities.size()])
+	if shots_dir == "":
+		return
+	DirAccess.make_dir_recursive_absolute(shots_dir)
+	var image := get_viewport().get_texture().get_image()
+	if image:
+		image.save_png("%s/%s.png" % [shots_dir, name_of_shot])

@@ -1,0 +1,41 @@
+; Engine configuration file.
+; Panther Dash — Godot port of the iOS SpriteKit game, for Android and the web.
+
+config_version=5
+
+[application]
+
+config/name="Panther Dash"
+config/description="Run, fly and fire your way through the Maya jungle."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.05, 0.03, 0.1, 1)
+boot_splash/show_image=false
+
+[autoload]
+
+Art="*res://scripts/art.gd"
+Save="*res://scripts/save.gd"
+Sfx="*res://scripts/sfx.gd"
+
+[display]
+
+window/size/viewport_width=1386
+window/size/viewport_height=640
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep_height"
+window/handheld/orientation=4
+window/energy_saving/keep_screen_on=true
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=1
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)

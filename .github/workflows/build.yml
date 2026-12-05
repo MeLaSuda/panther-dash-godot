@@ -1,0 +1,135 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.3"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-v1
+
+      - name: Download Godot and export templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-cache/templates
+          cd ~/godot-cache
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -sSfL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip && mv Godot_v*_linux.x86_64 godot
+          curl -sSfL -o t.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j t.tpz 'templates/web_nothreads_*' 'templates/android_debug.apk' 'templates/android_release.apk' 'templates/version.txt' -d templates
+          rm t.tpz
+          ls -la templates
+
+      - name: Install Godot
+        run: |
+          sudo install -m 755 ~/godot-cache/godot /usr/local/bin/godot
+          dest=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$dest" && cp ~/godot-cache/templates/* "$dest"/
+          godot --version
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android signing and SDK settings
+        run: |
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore ~/debug.keystore \
+            -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -noprompt
+          mkdir -p ~/.config/godot
+          for f in editor_settings-4.3.tres editor_settings-4.tres; do
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' \
+              "$ANDROID_HOME" "$JAVA_HOME" "$HOME/debug.keystore" > ~/.config/godot/$f
+          done
+          cat ~/.config/godot/editor_settings-4.3.tres
+
+      - name: Import assets
+        run: |
+          timeout 600 godot --headless --import --path . > import.log 2>&1 || true
+          timeout 300 godot --headless --editor --quit --path . >> import.log 2>&1 || true
+          grep -E "SCRIPT ERROR|Parse Error|ERROR" import.log | head -80 || true
+
+      - name: Smoke test (plays itself for 80 s of game time)
+        run: |
+          timeout 900 godot --headless --path . -- --autoplay > smoke.log 2>&1 || true
+          tail -40 smoke.log
+          python3 tools/check_log.py smoke.log
+
+      - name: Screenshots
+        if: always()
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          timeout 1200 xvfb-run -a -s "-screen 0 1386x640x24" godot --path . --rendering-driver opengl3 \
+            --resolution 1386x640 -- --shots=$PWD/shots > shots.log 2>&1 || true
+          grep AUTOPLAY shots.log || true
+          ls -la shots || true
+
+      - name: Export web
+        if: always()
+        run: |
+          mkdir -p build/web
+          godot --headless --path . --export-release "Web" build/web/index.html > export_web.log 2>&1 || true
+          tail -30 export_web.log
+          ls -la build/web
+          test -f build/web/index.pck
+
+      - name: Export Android
+        if: always()
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p build/android
+          godot --headless --path . --export-debug "Android" build/android/panther-dash.apk > export_android.log 2>&1 || true
+          tail -30 export_android.log
+          ls -la build/android
+          test -f build/android/panther-dash.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web
+          path: build/web
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-apk
+          path: build/android/*.apk
+          if-no-files-found: ignore
+
+      - name: Publish screenshots and logs to the ci-shots branch
+        if: always()
+        run: |
+          out=$(mktemp -d)
+          cp -r shots "$out"/ 2>/dev/null || true
+          cp *.log "$out"/ 2>/dev/null || true
+          cd "$out"
+          git init -q -b ci-shots
+          git config user.name "ci" && git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "Screenshots and logs for ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-shots
