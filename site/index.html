@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panther Dash · test build</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root { --ink:#170d1a; --yellow:#ffdb29; --teal:#2ab6b2; --panel:#221942; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: linear-gradient(#e86f9c, #f6b3a7 55%, #3a2a55); color:#fffaf0;
+         display:flex; align-items:center; justify-content:center; padding:24px; }
+  main { max-width:560px; width:100%; background:rgba(34,25,66,.92); border:3px solid #d8a93a;
+         border-radius:22px; padding:28px 26px; text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.35); }
+  img.logo { width:84px; height:84px; border-radius:20px; }
+  h1 { margin:12px 0 4px; font-size:34px; font-style:italic; color:var(--yellow);
+       text-shadow: 0 3px 0 var(--ink); letter-spacing:.5px; }
+  p.sub { margin:0 0 22px; opacity:.85; }
+  a.btn { display:block; margin:12px 0; padding:16px; border-radius:40px; font-size:20px; font-weight:800;
+          font-style:italic; text-decoration:none; color:var(--yellow); background:var(--teal);
+          border:3px solid var(--ink); text-shadow:0 2px 0 var(--ink); }
+  a.btn.alt { background:#e0574f; }
+  .note { font-size:14px; opacity:.8; line-height:1.5; margin-top:18px; text-align:left; }
+  .build { font-size:12px; opacity:.55; margin-top:16px; }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="icon.png" alt="">
+  <h1>PANTHER DASH</h1>
+  <p class="sub">Test build · Android and web</p>
+  <a class="btn" href="game/">PLAY IN THE BROWSER</a>
+  <a class="btn alt" href="panther-dash.apk" download>DOWNLOAD FOR ANDROID</a>
+  <div class="note">
+    <b>Controls:</b> hold the left side of the screen to fly, tap the right side to fire.
+    On a computer: hold Space to fly, click to fire.<br><br>
+    <b>Phones:</b> turn your phone sideways. The first load takes a few seconds.<br><br>
+    <b>Android install:</b> open the downloaded file and allow installing from this source when Android asks.
+  </div>
+  <div class="build">Build BUILD_ID</div>
+</main>
+</body>
+</html>

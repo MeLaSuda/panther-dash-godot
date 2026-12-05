@@ -130,6 +130,26 @@ jobs:
           path: build/android/*.apk
           if-no-files-found: ignore
 
+      - name: Publish to the public play page (MeLaSuda/panther-dash-play)
+        env:
+          PLAY_TOKEN: ${{ secrets.PLAY_TOKEN }}
+        run: |
+          if [ -z "$PLAY_TOKEN" ]; then echo "No PLAY_TOKEN secret yet: skipping the public page."; exit 0; fi
+          test -f build/web/index.pck && test -f build/android/panther-dash.apk
+          out=$(mktemp -d)
+          cp site/index.html "$out"/index.html
+          sed -i "s/BUILD_ID/${GITHUB_SHA::7} · $(date -u '+%d %b %Y %H:%M') UTC/" "$out"/index.html
+          cp icon.png "$out"/icon.png
+          mkdir -p "$out"/game && cp -r build/web/* "$out"/game/
+          cp build/android/panther-dash.apk "$out"/
+          touch "$out"/.nojekyll
+          cd "$out"
+          git init -q -b main
+          git config user.name "Panther Dash build" && git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "Test build ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${PLAY_TOKEN}@github.com/MeLaSuda/panther-dash-play.git" main
+          echo "Published: https://melasuda.github.io/panther-dash-play/"
+
       - name: Publish screenshots and logs to the ci-shots branch
         if: always()
         run: |
