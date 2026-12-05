@@ -161,11 +161,16 @@ func _strike(view: Vector2, cam: Vector2) -> void:
 ## Points (world, y up) of a jagged line going down from `start`.
 func _jagged(start: Vector2, length: float, wander: float, lean: float) -> Array:
 	var pts := [start]
-	var p := start
-	var end := start.y - length
-	while p.y > end:
-		p = Vector2(p.x + lean + randf_range(-wander, wander), maxf(end, p.y - randf_range(22, 48)))
-		pts.append(p)
+	var px := start.x
+	var py := start.y
+	var end_y := start.y - length
+	# Plain floats here: Vector2 holds 32-bit floats, so comparing its y to a 64-bit end never settles.
+	for i in 200:
+		if py <= end_y:
+			break
+		px += lean + randf_range(-wander, wander)
+		py = maxf(end_y, py - randf_range(22, 48))
+		pts.append(Vector2(px, py))
 	return pts
 
 

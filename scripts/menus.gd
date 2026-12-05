@@ -261,6 +261,8 @@ func _button(text: String, w: float, h: float, font_size: int, red: bool, action
 	sb.texture_margin_right = 40
 	sb.texture_margin_top = 19
 	sb.texture_margin_bottom = 19
+	sb.content_margin_top = 0
+	sb.content_margin_bottom = 4
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(state, sb)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())

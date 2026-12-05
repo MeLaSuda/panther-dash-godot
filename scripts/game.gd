@@ -165,7 +165,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	Sfx.play_music("sky")
 
-	if start_immediately or autoplay:
+	if start_immediately or (autoplay and shots_dir == ""):
 		start_immediately = false
 		start_run()
 	else:
@@ -182,6 +182,10 @@ func _parse_args() -> void:
 		elif arg.begins_with("--shots="):
 			shots_dir = arg.substr(8)
 			autoplay = true
+		elif arg == "--bouncy":
+			Save.rapid_fire = false
+		elif arg == "--rapid":
+			Save.rapid_fire = true
 		elif arg.begins_with("--quit-at="):
 			quit_at = float(arg.substr(10))
 	if autoplay:
@@ -485,8 +489,10 @@ func _check_shots() -> void:
 		if not shot.is_live:
 			continue
 		for e in generator.entities:
+			if not is_instance_valid(e):
+				continue
 			var entity: Entity = e
-			if not is_instance_valid(entity) or not entity.is_live:
+			if not entity.is_live:
 				continue
 			if _shot_hits(shot, entity):
 				shot.pop()
@@ -656,8 +662,10 @@ func _announce_speed_tier() -> void:
 
 func _update_entities(dt: float) -> void:
 	for e in generator.entities:
+		if not is_instance_valid(e):
+			continue
 		var entity: Entity = e
-		if not is_instance_valid(entity) or not entity.is_live:
+		if not entity.is_live:
 			continue
 		match entity.kind:
 			Entity.Kind.BIRD:
@@ -769,8 +777,10 @@ func _update_rush(dt: float) -> void:
 	if not is_rushing:
 		return
 	for e in generator.entities:
+		if not is_instance_valid(e):
+			continue
 		var entity: Entity = e
-		if not is_instance_valid(entity) or not entity.is_live or entity.kind != Entity.Kind.MAIZE:
+		if not entity.is_live or entity.kind != Entity.Kind.MAIZE:
 			continue
 		var dx := player.x - entity.x
 		var dy := player.y - entity.y
@@ -1044,8 +1054,10 @@ func _fizzle(l: Entity) -> void:
 
 func _check_collisions() -> void:
 	for e in generator.entities:
+		if not is_instance_valid(e):
+			continue
 		var entity: Entity = e
-		if not is_instance_valid(entity) or not entity.is_live:
+		if not entity.is_live:
 			continue
 		if entity.kind == Entity.Kind.SERPENT:
 			_check_serpent(entity)
@@ -1592,12 +1604,27 @@ func _restart(playing: bool) -> void:
 
 # MARK: Automated play (CI smoke test and screenshots)
 
+var _auto_report := 0.0
+
 func _autoplay(dt: float) -> void:
 	auto_clock += dt
+	_auto_report -= dt
+	if _auto_report <= 0:
+		_auto_report = 1.0
+		print("t=%.0f state=%d realm=%d x=%.0f y=%.0f cam=(%.0f,%.0f) ents=%d shots=%d nodes=%d" % [auto_clock, state, realm, player.x, player.y, cam.x, cam.y, generator.entities.size(), shots.size(), world.get_child_count()])
 	if quit_at > 0 and auto_clock >= quit_at:
 		print("AUTOPLAY DONE at %.1f s, score %d, %d m, state %d" % [auto_clock, score, metres, state])
 		get_tree().quit(0)
 		return
+	if shots_dir != "":
+		# Screenshot run: start from the home screen, and stay alive except when a scripted beat says otherwise.
+		if state == State.READY:
+			_auto_event(1.5, func(): _shot("00_title"))
+			_auto_event(2.5, func(): start_run())
+			return
+		if state == State.RUNNING:
+			player.invulnerable_until = now + 0.5
+			soul = maxf(soul, 0.6)
 	if state == State.RUNNING:
 		# Steer toward a target height, with an eye on the nearest hazard, and keep firing.
 		if randf() < dt * 0.8:
@@ -1654,6 +1681,10 @@ func _autoplay(dt: float) -> void:
 			player.invulnerable_until = 0
 			_die("Taken by Xibalba"))
 	_auto_event(73.0, func(): _shot("09_game_over"))
+	_auto_event(75.0, func(): menus.show_settings(func(): pass))
+	_auto_event(76.0, func(): _shot("10_settings"))
+	_auto_event(77.0, func(): menus.show_how_to_play(func(): pass))
+	_auto_event(78.0, func(): _shot("11_how_to_play"))
 
 
 func _auto_event(at: float, action: Callable) -> void:

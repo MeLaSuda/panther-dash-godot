@@ -36,9 +36,9 @@ func start(at_x: float, r: int) -> void:
 ## Stop spawning and fade out everything currently placed.
 func clear() -> void:
 	for e in entities:
-		var entity: Entity = e
-		if not is_instance_valid(entity):
+		if not is_instance_valid(e):
 			continue
+		var entity: Entity = e
 		entity.is_live = false
 		var tw := entity.create_tween()
 		tw.tween_property(entity, "modulate:a", 0.0, 0.3)
@@ -58,9 +58,9 @@ func update(view_left: float, view_right: float, difficulty: float) -> void:
 		next_x = before + maxf(width, 60.0) + randf_range(T.MIN_GAP, T.MAX_GAP) * gap_scale
 	var kept := []
 	for e in entities:
-		var entity: Entity = e
-		if not is_instance_valid(entity):
+		if not is_instance_valid(e):
 			continue
+		var entity: Entity = e
 		if entity.x + entity.extent < view_left - 300 or entity.y < T.UNDERWORLD_BASE - 300:
 			entity.queue_free()
 			continue
