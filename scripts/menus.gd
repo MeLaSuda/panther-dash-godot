@@ -199,8 +199,8 @@ func _present(blocking: bool, dim: bool) -> Control:
 		shade.mouse_filter = Control.MOUSE_FILTER_STOP if blocking else Control.MOUSE_FILTER_IGNORE
 		s.add_child(shade)
 	s.modulate.a = 0
-	s.create_tween().tween_property(s, "modulate:a", 1.0, 0.15)
 	add_child(s)
+	s.create_tween().tween_property(s, "modulate:a", 1.0, 0.15)
 	move_child(pause_button, -1)
 	current = s
 	is_blocking = blocking

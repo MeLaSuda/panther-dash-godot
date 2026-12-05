@@ -27,6 +27,14 @@ func _ready() -> void:
 	body_font = load("res://fonts/Poppins-Bold.ttf")
 
 
+## Runs `action` now if `node` is in the scene, otherwise as soon as it enters (tweens need the scene tree).
+func when_in_tree(node: Node, action: Callable) -> void:
+	if node.is_inside_tree():
+		action.call()
+	else:
+		node.tree_entered.connect(action, CONNECT_ONE_SHOT)
+
+
 func tex(name: String) -> Texture2D:
 	if not _cache.has(name):
 		_cache[name] = load("res://art/sprites/%s.png" % name)

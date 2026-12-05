@@ -141,14 +141,15 @@ static func _sized(texture: Texture2D, w: float, h: float) -> Sprite2D:
 	return s
 
 
-static func _pulse(node: CanvasItem, low: float, high: float, down: float, up: float, wait := 0.0) -> Tween:
-	var tw := node.create_tween().set_loops()
-	tw.tween_property(node, "modulate:a", low, down)
-	tw.tween_property(node, "modulate:a", high, up)
-	if wait > 0.0:
-		tw.tween_interval(wait)
-	node.set_meta("pulse", tw)
-	return tw
+## A looping fade between two alphas, starting once the node is in the scene.
+static func _pulse(node: CanvasItem, low: float, high: float, down: float, up: float, wait := 0.0) -> void:
+	Art.when_in_tree(node, func():
+		var tw := node.create_tween().set_loops()
+		tw.tween_property(node, "modulate:a", low, down)
+		tw.tween_property(node, "modulate:a", high, up)
+		if wait > 0.0:
+			tw.tween_interval(wait)
+		node.set_meta("pulse", tw))
 
 
 # MARK: Above
@@ -160,20 +161,22 @@ static func mine() -> Entity:
 	eyes.z_index = 1
 	e.add_child(eyes)
 	var start_delay := randf_range(0, 0.9)
-	var tw := eyes.create_tween()
-	tw.tween_interval(start_delay)
-	tw.tween_callback(func(): Entity._pulse(eyes, 0.1, 1.0, 0.45, 0.2, 0.25))
+	Art.when_in_tree(eyes, func():
+		var tw := eyes.create_tween()
+		tw.tween_interval(start_delay)
+		tw.tween_callback(func(): Entity._pulse(eyes, 0.1, 1.0, 0.45, 0.2, 0.25)))
 	var speed := deg_to_rad(T.HELMET_SPIN)
 	if randf() < 0.5:
 		var limit := PI / 6.0
 		var swing := 2.0 * limit / speed
 		e.rotation = randf_range(-limit, limit)
-		var rock := e.create_tween()
-		rock.tween_property(e, "rotation", limit, absf(e.rotation - limit) / speed)
-		rock.tween_callback(func():
-			var loop := e.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			loop.tween_property(e, "rotation", -limit, swing)
-			loop.tween_property(e, "rotation", limit, swing))
+		Art.when_in_tree(e, func():
+			var rock := e.create_tween()
+			rock.tween_property(e, "rotation", limit, maxf(0.01, absf(e.rotation - limit) / speed))
+			rock.tween_callback(func():
+				var loop := e.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+				loop.tween_property(e, "rotation", -limit, swing)
+				loop.tween_property(e, "rotation", limit, swing)))
 	else:
 		e.rotation = randf_range(0, TAU)
 		e._spin = speed * (1.0 if randf() < 0.5 else -1.0)

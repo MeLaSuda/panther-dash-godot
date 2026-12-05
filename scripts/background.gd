@@ -93,10 +93,13 @@ func _init(w: Node2D) -> void:
 		var star := Art.rect(Color.WHITE, size, size)
 		star.position = T.v((rng.randf() - 0.5) * 1500, (rng.randf() - 0.3) * 640)
 		star.modulate.a = 0.5 + rng.randf() * 0.5
-		var tw := star.create_tween().set_loops()
-		tw.tween_property(star, "modulate:a", 0.25, 0.6 + rng.randf())
-		tw.tween_property(star, "modulate:a", 1.0, 0.6 + rng.randf())
+		var down := 0.6 + rng.randf()
+		var up := 0.6 + rng.randf()
 		stars.add_child(star)
+		Art.when_in_tree(star, func():
+			var tw := star.create_tween().set_loops()
+			tw.tween_property(star, "modulate:a", 0.25, down)
+			tw.tween_property(star, "modulate:a", 1.0, up))
 	world.add_child(stars)
 
 	var earth_tex := Art.background("dirt", "band")
@@ -268,7 +271,9 @@ class CloudLayer extends Node2D:
 		var left := cam.x - view.x / 2 - px
 		var right := cam.x + view.x / 2 - px
 		var xx := left if is_nan(next_x) else next_x
-		while xx < right + 300:
+		var guard := 0
+		while xx < right + 300 and guard < 20:
+			guard += 1
 			_spawn(xx)
 			xx += randf_range(320, 760)
 		next_x = xx

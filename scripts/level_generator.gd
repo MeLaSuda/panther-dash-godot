@@ -49,10 +49,13 @@ func clear() -> void:
 
 ## `difficulty` runs from 0 (start) to 1 (full speed, dense hazards).
 func update(view_left: float, view_right: float, difficulty: float) -> void:
-	while next_x < view_right + 400:
+	var guard := 0
+	while next_x < view_right + 400 and guard < 12:
+		guard += 1
+		var before := next_x
 		var width := _spawn_above(next_x, difficulty) if realm == T.ABOVE else _spawn_underworld(next_x, difficulty)
 		var gap_scale := 1.0 - 0.4 * difficulty
-		next_x += width + randf_range(T.MIN_GAP, T.MAX_GAP) * gap_scale
+		next_x = before + maxf(width, 60.0) + randf_range(T.MIN_GAP, T.MAX_GAP) * gap_scale
 	var kept := []
 	for e in entities:
 		var entity: Entity = e
