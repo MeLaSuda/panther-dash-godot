@@ -73,16 +73,22 @@ jobs:
 
       - name: Smoke test (plays itself for 80 s of game time)
         run: |
-          timeout 900 godot --headless --path . -- --autoplay > smoke.log 2>&1 || true
-          tail -40 smoke.log
+          set +e
+          timeout 600 godot --headless --max-fps 60 --path . -- --autoplay 2>&1 | head -c 20000000 > smoke.log
+          set -e
+          echo "--- first lines ---"; head -60 smoke.log
+          echo "--- distinct errors ---"; grep -E "SCRIPT ERROR|ERROR|at: " smoke.log | sort | uniq -c | sort -rn | head -40 || true
+          echo "--- last lines ---"; tail -30 smoke.log
           python3 tools/check_log.py smoke.log
 
       - name: Screenshots
         if: always()
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          set +e
           timeout 1200 xvfb-run -a -s "-screen 0 1386x640x24" godot --path . --rendering-driver opengl3 \
-            --resolution 1386x640 -- --shots=$PWD/shots > shots.log 2>&1 || true
+            --resolution 1386x640 --max-fps 60 -- --shots=$PWD/shots 2>&1 | head -c 20000000 > shots.log
+          set -e
           grep AUTOPLAY shots.log || true
           ls -la shots || true
 
