@@ -182,6 +182,10 @@ func _parse_args() -> void:
 		elif arg.begins_with("--shots="):
 			shots_dir = arg.substr(8)
 			autoplay = true
+		elif arg == "--spanish":
+			Save.language = "es"
+		elif arg == "--english":
+			Save.language = "en"
 		elif arg == "--bouncy":
 			Save.rapid_fire = false
 		elif arg == "--rapid":
@@ -327,7 +331,7 @@ func _update_falling(dt: float) -> void:
 		rings_needed = mini(T.RINGS_TO_RISE + trips - 1, T.MAX_RINGS_TO_RISE)
 		generator.start(view_right + 250, T.UNDERWORLD)
 		hud.show_underworld(rings_needed)
-		hud.show_banner("XIBALBA", "Throw the ball through %d rings to rise again" % rings_needed)
+		hud.show_banner(L.t("XIBALBA"), L.t("Throw the ball through %d rings to rise again", [rings_needed]))
 
 
 func _rise_to_surface() -> void:
@@ -342,7 +346,7 @@ func _rise_to_surface() -> void:
 	player.velocity_y = 1300
 	generator.clear()
 	hud.hide_underworld()
-	hud.show_banner("YOU ROSE AGAIN!", "Ballgame won", 1.6)
+	hud.show_banner(L.t("YOU ROSE AGAIN!"), L.t("Ballgame won"), 1.6)
 	_ring_burst(player.point())
 
 
@@ -425,7 +429,7 @@ func _catch_ball() -> void:
 	player.has_ball = true
 	rally += 1
 	score += T.CATCH_POINTS * multiplier
-	_pop_text("CATCH ×%d" % multiplier if multiplier > 1 else "CATCH", player.point(), Color.WHITE)
+	_pop_text(L.t("CATCH ×%d", [multiplier]) if multiplier > 1 else L.t("CATCH"), player.point(), Color.WHITE)
 	Save.buzz(8)
 
 
@@ -433,7 +437,7 @@ func _lose_ball() -> void:
 	ball_in_flight = false
 	ball.visible = false
 	if rally > 0:
-		_pop_text("rally lost", Vector2(player.x + 40, player.y + 50), Color(0.85, 0.85, 0.85))
+		_pop_text(L.t("rally lost"), Vector2(player.x + 40, player.y + 50), Color(0.85, 0.85, 0.85))
 	rally = 0
 	recharge_left = T.BALL_RECHARGE
 
@@ -653,7 +657,7 @@ func _announce_speed_tier() -> void:
 	if tier <= speed_tier:
 		return
 	speed_tier = tier
-	hud.show_banner("FASTER!", "Speed level %d" % (tier + 1), 0.8)
+	hud.show_banner(L.t("FASTER!"), L.t("Speed level %d", [tier + 1]), 0.8)
 	Sfx.play("faster")
 	Save.buzz(25)
 
@@ -759,7 +763,7 @@ func _catch_quetzal(q: Entity) -> void:
 	var was_rushing := is_rushing
 	rush_time_left = T.RUSH_DURATION
 	if not was_rushing:
-		hud.show_banner("QUETZAL RUSH!", "Corn, corn and more corn", 1.6)
+		hud.show_banner(L.t("QUETZAL RUSH!"), L.t("Corn, corn and more corn"), 1.6)
 		_start_rush_streaks()
 	Sfx.play("powerup")
 	Save.buzz(40)
@@ -1000,7 +1004,7 @@ func _hit_alien(a: Entity) -> void:
 		a.x += 18
 		Sfx.play("crack")
 		_register_hit()
-		_pop_text("CRACK!", Vector2(a.x, a.y + 80), Color.WHITE)
+		_pop_text(L.t("CRACK!"), Vector2(a.x, a.y + 80), Color.WHITE)
 		Save.buzz(10)
 		return
 	_smash(a)
@@ -1157,7 +1161,7 @@ func _collect(e: Entity) -> void:
 		if not pattern.is_empty():
 			var bonus: int = T.PERFECT_BONUS_PER_MAIZE * int(pattern[1]) * multiplier
 			score += bonus
-			var title := "PERFECT" if pattern[0] == "BLOCK" else "PERFECT %s" % pattern[0]
+			var title := L.t("PERFECT") if pattern[0] == "BLOCK" else L.t("PERFECT %s", [L.t(String(pattern[0]))])
 			_pop_text("%s! +%d" % [title, bonus], Vector2(player.x + 60, player.y + 70), Color(1, 0.88, 0.3))
 			_popcorn_burst(e.point(), 14, 1.8)
 			Save.buzz(15)
@@ -1221,7 +1225,7 @@ func _score_hoop(e: Entity) -> void:
 	_register_hit()
 	var points := T.HOOP_POINTS * multiplier
 	score += points
-	_pop_text("HOOP! +%d" % points, Vector2(e.x, e.y + 60), Color(0.5, 0.9, 1))
+	_pop_text(L.t("HOOP! +%d", [points]), Vector2(e.x, e.y + 60), Color(0.5, 0.9, 1))
 	var tw := e.create_tween()
 	tw.tween_property(e, "scale", e.scale * 1.3, 0.1)
 	tw.tween_property(e, "scale", e.scale, 0.15)
@@ -1250,7 +1254,7 @@ func _score_ring(e: Entity) -> void:
 	var points := T.RING_POINTS * multiplier
 	score += points
 	hud.set_rings_scored(rings_scored)
-	_pop_text("RING %d/%d  +%d" % [rings_scored, rings_needed, points], Vector2(e.x, e.y + 100), Color(0.45, 1, 0.85))
+	_pop_text(L.t("RING %d/%d  +%d", [rings_scored, rings_needed, points]), Vector2(e.x, e.y + 100), Color(0.45, 1, 0.85))
 	_light_glow(e)
 	e.spr.modulate = Color(0.5, 1, 0.9).lerp(Color.WHITE, 0.5)
 	Save.buzz(8)
@@ -1266,8 +1270,8 @@ func _time_of_day_changed(phase: String) -> void:
 		var bonus := T.DAY_BONUS * days_completed
 		score += bonus
 		var sign_info := MayaDays.sign_for(days_completed + 1)
-		hud.show_banner("DAY %d · %s" % [days_completed + 1, String(sign_info[0]).to_upper()],
-			"%s. You survived a whole day!  +%d" % [sign_info[1], bonus], 2.2)
+		hud.show_banner(L.t("DAY %d · %s", [days_completed + 1, String(sign_info[0]).to_upper()]),
+			L.t("%s. You survived a whole day!  +%d", [L.t(String(sign_info[1])), bonus]), 2.2)
 		Sfx.play("day")
 		Save.buzz(30)
 	hud.set_day(days_completed + 1, Background.DISPLAY[phase])
@@ -1291,12 +1295,12 @@ func _update_eclipse(dt: float) -> void:
 	if eclipse_time_left <= 0:
 		eclipse_time_left = 0
 		background.eclipse = 0
-		hud.show_banner("THE SUN RETURNS", "", 1.2)
+		hud.show_banner(L.t("THE SUN RETURNS"), "", 1.2)
 
 
 func _start_eclipse() -> void:
 	eclipse_time_left = T.ECLIPSE_SECONDS
-	hud.show_banner("ECLIPSE!", "The sun is devoured: everything scores double", 2.2)
+	hud.show_banner(L.t("ECLIPSE!"), L.t("The sun is devoured: everything scores double"), 2.2)
 	Sfx.play("warning")
 	Save.buzz(40)
 
@@ -1482,21 +1486,21 @@ func _start_tutorial() -> void:
 
 func _show_tutorial_step() -> void:
 	var swapped := Save.swap_controls
-	var fly_side := "RIGHT" if swapped else "LEFT"
-	var fire_side := "LEFT" if swapped else "RIGHT"
+	var fly_side := L.side(not swapped)
+	var fire_side := L.side(swapped)
 	match tutorial_step:
 		0:
-			hud.show_tutorial(1, 3, "HOLD THE %s SIDE TO FLY" % fly_side, "Let go to drop back down", 1 if swapped else -1)
+			hud.show_tutorial(1, 3, L.t("HOLD THE %s SIDE TO FLY", [fly_side]), L.t("Let go to drop back down"), 1 if swapped else -1)
 		1:
-			hud.show_tutorial(2, 3, "TAP THE %s SIDE TO FIRE" % fire_side,
-				"Axol throws a ball wherever you tap" if rapid_fire else "Throw the ball, then catch it again", -1 if swapped else 1)
+			hud.show_tutorial(2, 3, L.t("TAP THE %s SIDE TO FIRE", [fire_side]),
+				L.t("Axol throws a ball wherever you tap") if rapid_fire else L.t("Throw the ball, then catch it again"), -1 if swapped else 1)
 			var offsets := [70.0, -60.0]
 			for i in offsets.size():
 				var target := Entity.mine()
 				var yy := clampf(player.y + offsets[i], T.floor_of(realm) + 80, T.ceiling_of(realm) - 80)
 				generator.add(target, view_right + 60 + i * 160, yy)
 		_:
-			hud.show_tutorial(3, 3, "DODGE HELMETS, POP MAIZE", "One hit sends you to the underworld", 0)
+			hud.show_tutorial(3, 3, L.t("DODGE HELMETS, POP MAIZE"), L.t("One hit sends you to the underworld"), 0)
 			generator.start(player.x + 500, T.ABOVE)
 	Sfx.play("click")
 
@@ -1544,7 +1548,9 @@ func _finish_tutorial() -> void:
 	player.invulnerable_until = now + 1
 	start_x = player.x
 	background.start_clock()
-	hud.show_banner("GO!", "Good luck, Axol", 1)
+	# The other fire mode lives in Settings; point new players at it once.
+	var tip := "Tip: try Bouncy Ball mode in Settings" if Save.rapid_fire else "Tip: try Rapid Fire mode in Settings"
+	hud.show_banner(L.t("GO!"), L.t(tip), 2.2)
 	Sfx.play("day")
 
 

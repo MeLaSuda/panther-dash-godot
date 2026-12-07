@@ -56,7 +56,7 @@ func _init() -> void:
 	banner_subtitle = _add(Art.label("", 22, Art.WHITE, true, 0))
 	banner_title.modulate.a = 0
 	banner_subtitle.modulate.a = 0
-	soul_label = _add(Art.label("SOUL", 16, SOUL_COLOR, true, 1))
+	soul_label = _add(Art.label(L.t("SOUL"), 16, SOUL_COLOR, true, 1))
 	soul_label.visible = false
 
 	tutorial_root = Control.new()
@@ -112,8 +112,8 @@ func set_running(shown: bool) -> void:
 
 func set_stats(metres: int, score: int, multiplier: int, word: String) -> void:
 	distance_label.text = "%d m" % metres
-	score_label.text = "%d pts" % score
-	multiplier_label.text = ("%s ×%d" % [word, multiplier]) if multiplier > 1 else ""
+	score_label.text = L.t("%d pts", [score])
+	multiplier_label.text = ("%s ×%d" % [L.t(word), multiplier]) if multiplier > 1 else ""
 
 
 func set_ball(holding: bool, recharge: float) -> void:
@@ -122,7 +122,7 @@ func set_ball(holding: bool, recharge: float) -> void:
 
 
 func set_day(day: int, phase: String) -> void:
-	day_label.text = "DAY %d %s  ·  %s" % [day, MayaDays.sign_for(day)[0].to_upper(), phase]
+	day_label.text = L.t("DAY %d %s  ·  %s", [day, String(MayaDays.sign_for(day)[0]).to_upper(), L.t(phase)])
 
 
 func show_banner(title: String, subtitle: String, duration := 2.4) -> void:
@@ -192,7 +192,7 @@ func clear_for_game_over() -> void:
 
 func show_tutorial(step: int, of: int, title: String, hint: String, side: int) -> void:
 	tutorial_root.visible = true
-	tutorial_step.text = "STEP %d OF %d" % [step, of]
+	tutorial_step.text = L.t("STEP %d OF %d", [step, of])
 	tutorial_title.text = title
 	tutorial_hint.text = hint
 	tutorial_side = side
@@ -288,7 +288,7 @@ func _draw() -> void:
 			draw_rect(half.grow(-6), Color(1, 0.86, 0.16, (0.4 + 0.4 * tutorial_pulse) * a), false, 4)
 		draw_rect(skip_rect, Color(0, 0, 0, 0.45 * a))
 		draw_rect(skip_rect, Color(1, 1, 1, 0.6 * a), false, 2)
-		draw_string(Art.body_font, skip_rect.position + Vector2(0, 30), "SKIP", HORIZONTAL_ALIGNMENT_CENTER, skip_rect.size.x, 20, Color(1, 1, 1, a))
+		draw_string(Art.body_font, skip_rect.position + Vector2(0, 30), L.t("SKIP  ›"), HORIZONTAL_ALIGNMENT_CENTER, skip_rect.size.x, 20, Color(1, 1, 1, a))
 
 
 func _draw_ellipse(center: Vector2, radii: Vector2, color: Color, filled: bool) -> void:

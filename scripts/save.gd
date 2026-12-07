@@ -40,6 +40,11 @@ var music_on: bool:
 	get: return get_value("music_on", true)
 	set(v): set_value("music_on", v)
 
+## "es" or "en". Starts from the device or browser language; can be switched in Settings.
+var language: String:
+	get: return get_value("language", "es" if OS.get_locale_language() == "es" else "en")
+	set(v): set_value("language", v)
+
 var best_score: int:
 	get: return get_value("best_score", 0)
 	set(v): set_value("best_score", v)
