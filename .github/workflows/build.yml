@@ -136,6 +136,11 @@ jobs:
         run: |
           if [ -z "$PLAY_TOKEN" ]; then echo "No PLAY_TOKEN secret yet: skipping the public page."; exit 0; fi
           test -f build/web/index.pck && test -f build/android/panther-dash.apk
+          # Diagnostics (never prints the token itself): which kind it is and what GitHub says it may do.
+          case "$PLAY_TOKEN" in ghp_*) echo "Token kind: classic";; github_pat_*) echo "Token kind: fine-grained";; *) echo "Token kind: unknown";; esac
+          curl -s -H "Authorization: Bearer $PLAY_TOKEN" https://api.github.com/user | python3 -c "import sys,json; d=json.load(sys.stdin); print('Token user:', d.get('login'), d.get('message',''))" || true
+          curl -s -I -H "Authorization: Bearer $PLAY_TOKEN" https://api.github.com/user | grep -i -E "x-oauth-scopes|github-authentication-token-expiration" || true
+          curl -s -H "Authorization: Bearer $PLAY_TOKEN" https://api.github.com/repos/MeLaSuda/panther-dash-play | python3 -c "import sys,json; d=json.load(sys.stdin); print('Repo permissions:', d.get('permissions'), d.get('message',''))" || true
           out=$(mktemp -d)
           cp site/index.html "$out"/index.html
           sed -i "s/BUILD_ID/${GITHUB_SHA::7} · $(date -u '+%d %b %Y %H:%M') UTC/" "$out"/index.html
