@@ -742,10 +742,10 @@ func _update_stalactite(e: Entity, dt: float) -> void:
 	e.y += e.velocity.y * dt
 	if e.hit_center().y <= T.floor_of(realm) + 10:
 		e.is_live = false
-		_dust(Vector2(e.x, T.floor_of(realm) + 10))
+		_crumble(Vector2(e.x, T.floor_of(realm) + 14), true)
 		var tw := e.create_tween().set_parallel()
-		tw.tween_property(e, "modulate:a", 0.0, 0.15)
-		tw.tween_property(e, "scale:y", 0.3, 0.15)
+		tw.tween_property(e, "modulate:a", 0.0, 0.1)
+		tw.tween_property(e, "scale:y", 0.3, 0.1)
 		tw.chain().tween_callback(e.queue_free)
 
 
@@ -1122,6 +1122,11 @@ func _smash(e: Entity) -> void:
 	var at := e.point()
 	if e.is_alien:
 		_wreck(e)
+	elif e.kind == Entity.Kind.STALACTITE:
+		var ft := e.create_tween()
+		ft.tween_property(e, "modulate:a", 0.0, 0.08)
+		ft.tween_callback(e.queue_free)
+		_crumble(e.hit_center(), false)
 	elif e.parts.is_empty():
 		var tw := e.create_tween().set_parallel()
 		tw.tween_property(e, "modulate:a", 0.0, 0.15)
@@ -1403,6 +1408,69 @@ func _ring_burst(p: Vector2) -> void:
 	tw.chain().tween_callback(g.queue_free)
 
 
+## The Maya colours a stalactite's spirit escapes in when it crumbles.
+const SPIRIT_COLORS := [Color(0.25, 0.95, 0.85), Color(0.35, 0.9, 0.4), Color(1, 0.8, 0.25),
+	Color(0.95, 0.3, 0.75), Color(0.55, 0.45, 1)]
+
+
+## A stalactite breaking: stone shards tumble away and glowing Maya-coloured motes drift up, like a spirit
+## escaping the rock. `p` is y-up.
+func _crumble(p: Vector2, on_ground: bool) -> void:
+	Sfx.play("land" if on_ground else "smash")
+	Save.buzz(20 if on_ground else 30)
+	var fl := T.floor_of(realm) + 6
+	for i in 6:
+		var shard := Sprite2D.new()
+		shard.texture = Art.tex("stoneShard%02d" % randi_range(1, 4))
+		var sy := p.y + randf_range(-10, 20)
+		shard.position = T.v(p.x + randf_range(-14, 14), sy)
+		shard.z_index = T.z(13)
+		var sc := randf_range(0.55, 1)
+		shard.scale = Vector2(sc, sc)
+		shard.rotation = randf_range(0, TAU)
+		world.add_child(shard)
+		var dx := randf_range(-110, 110) + scroll_speed * 0.15
+		var up := randf_range(30, 90) if on_ground else randf_range(40, 130)
+		var drop := maxf(fl - sy - up, -260)
+		var start := shard.position
+		var peak := start + Vector2(dx * 0.4, -up)
+		var land := peak + Vector2(dx * 0.6, -drop)
+		var tw := shard.create_tween()
+		tw.tween_property(shard, "position", peak, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(shard, "position", land, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_interval(0.15)
+		tw.tween_property(shard, "modulate:a", 0.0, 0.25)
+		tw.tween_callback(shard.queue_free)
+		shard.create_tween().tween_property(shard, "rotation", shard.rotation + randf_range(-9, 9), 0.55)
+	var flash := Art.glow(Art.tex("spiritMote"), SPIRIT_COLORS.pick_random())
+	flash.position = T.v(p.x, p.y)
+	flash.z_index = T.z(14)
+	flash.scale = Vector2(1.2, 1.2)
+	world.add_child(flash)
+	var ftw := flash.create_tween().set_parallel()
+	ftw.tween_property(flash, "scale", Vector2(3.4, 3.4), 0.35)
+	ftw.tween_property(flash, "modulate:a", 0.0, 0.35)
+	ftw.chain().tween_callback(flash.queue_free)
+	for i in 16:
+		var mote := Art.glow(Art.tex("spiritMote"), SPIRIT_COLORS[i % SPIRIT_COLORS.size()])
+		mote.position = T.v(p.x + randf_range(-24, 24), p.y + randf_range(-6, 16))
+		mote.z_index = T.z(14)
+		var ms := randf_range(0.25, 0.6)
+		mote.scale = Vector2(ms, ms)
+		mote.modulate.a = 0
+		world.add_child(mote)
+		var duration := randf_range(0.9, 1.5)
+		var target := mote.position + Vector2(randf_range(-70, 70) + scroll_speed * 0.2, -randf_range(70, 190))
+		var mt := mote.create_tween()
+		mt.tween_interval(randf_range(0, 0.12))
+		mt.tween_property(mote, "modulate:a", 0.95, 0.12)
+		mt.parallel().tween_property(mote, "position", target, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		mt.parallel().tween_property(mote, "scale", mote.scale * 1.6, duration)
+		mt.parallel().tween_property(mote, "rotation", randf_range(-3, 3), duration)
+		mt.parallel().tween_property(mote, "modulate:a", 0.0, duration * 0.5).set_delay(0.12 + duration * 0.4)
+		mt.tween_callback(mote.queue_free)
+
+
 func _pop_text(text: String, p: Vector2, color: Color) -> void:
 	var l := Art.label(text, 24, color)
 	l.z_index = T.z(50)
@@ -1659,6 +1727,11 @@ func _autoplay(dt: float) -> void:
 	_auto_event(3.0, func(): _shot("01_running"))
 	_auto_event(9.0, func(): _hurt_player_forced())
 	_auto_event(13.0, func(): _shot("02_xibalba"))
+	_auto_event(14.6, func():
+		if realm == T.UNDERWORLD:
+			_crumble(Vector2(player.x + 300, T.floor_of(realm) + 14), true)
+			_crumble(Vector2(player.x + 560, player.y + 60), false))
+	_auto_event(15.0, func(): _shot("02b_crumble"))
 	_auto_event(16.0, func(): _shot("03_xibalba_lords"))
 	_auto_event(20.0, func():
 		if realm == T.UNDERWORLD and state == State.RUNNING:
