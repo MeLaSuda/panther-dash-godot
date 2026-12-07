@@ -23,6 +23,15 @@ func play(list: Array, tpf: float, loop := true) -> void:
 		texture = list[0]
 
 
+## Starts on a random frame (so a group of the same sprite doesn't move in lockstep).
+func randomize_phase() -> void:
+	if frames.is_empty():
+		return
+	_index = randi() % frames.size()
+	_t = randf() * time_per_frame
+	texture = frames[_index]
+
+
 func stop() -> void:
 	playing = false
 

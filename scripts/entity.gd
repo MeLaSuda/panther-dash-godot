@@ -210,6 +210,7 @@ static func bird() -> Entity:
 static func maize() -> Entity:
 	var e := Entity.new(Kind.MAIZE, Art.tex("maize01"), 0.8, 22, 4)
 	(e.spr as Flipbook).play(Art.frames("maize", 8), 0.08)
+	(e.spr as Flipbook).randomize_phase()
 	return e
 
 

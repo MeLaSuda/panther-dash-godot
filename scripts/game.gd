@@ -71,6 +71,16 @@ var tutorial_taps := 0
 # Automated play for CI: --autoplay plays by itself; --shots=DIR also saves screenshots along the way.
 var autoplay := false
 var shots_dir := ""
+## --marketing=DIR: stages the App Store scenes and saves them, without tap ripples or the test-build label.
+var marketing_dir := ""
+var _mk_clock := 0.0
+var _mk_done := {}
+var _mk_pending: Array = []  # [game time, Callable]
+
+
+## Runs `action` after `delay` seconds of game time (timers run on real time, which differs while rendering).
+func _mk_later(delay: float, action: Callable) -> void:
+	_mk_pending.append([_mk_clock + delay, action])
 var auto_clock := 0.0
 var auto_fire_clock := 0.0
 var auto_target_y := 300.0
@@ -165,7 +175,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	Sfx.play_music("sky")
 
-	if start_immediately or (autoplay and shots_dir == ""):
+	if start_immediately or (autoplay and shots_dir == "" and marketing_dir == ""):
 		start_immediately = false
 		start_run()
 	else:
@@ -178,6 +188,9 @@ func _ready() -> void:
 func _parse_args() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--autoplay":
+			autoplay = true
+		elif arg.begins_with("--marketing="):
+			marketing_dir = arg.substr(12)
 			autoplay = true
 		elif arg.begins_with("--shots="):
 			shots_dir = arg.substr(8)
@@ -460,7 +473,8 @@ func _fire_shot(target: Vector2, tap_point: Vector2) -> void:
 	world.add_child(shot)
 	shots.append(shot)
 	_muzzle_flash(hand, atan2(d.y, d.x))
-	_tap_ripple(tap_point)
+	if marketing_dir == "":
+		_tap_ripple(tap_point)
 	Save.buzz(5)
 
 
@@ -1681,6 +1695,9 @@ func _restart(playing: bool) -> void:
 var _auto_report := 0.0
 
 func _autoplay(dt: float) -> void:
+	if marketing_dir != "":
+		_marketing(dt)
+		return
 	auto_clock += dt
 	_auto_report -= dt
 	if _auto_report <= 0:
@@ -1786,3 +1803,197 @@ func _shot(name_of_shot: String) -> void:
 	var image := get_viewport().get_texture().get_image()
 	if image:
 		image.save_png("%s/%s.png" % [shots_dir, name_of_shot])
+
+
+# MARK: App Store scenes (--marketing=DIR)
+
+## Each beat runs once when the marketing clock passes its time.
+func _mk(at: float, action: Callable) -> void:
+	if _mk_clock >= at and not _mk_done.has(at):
+		_mk_done[at] = true
+		action.call()
+
+
+func _mk_shot(name_of_shot: String) -> void:
+	DirAccess.make_dir_recursive_absolute(marketing_dir)
+	var image := get_viewport().get_texture().get_image()
+	if image:
+		image.save_png("%s/%s.png" % [marketing_dir, name_of_shot])
+	print("MARKETING %s at %.1f player=(%.0f,%.0f) cam=(%.0f,%.0f)" % [name_of_shot, _mk_clock, player.x, player.y, cam.x, cam.y])
+	for e in generator.entities:
+		if is_instance_valid(e) and e.kind != Entity.Kind.MAIZE:
+			print("   kind=%d dx=%.0f y=%.0f live=%s" % [e.kind, e.x - player.x, e.y, e.is_live])
+
+
+## Clears the level and parks Axol at a height, ready to stage a scene.
+func _mk_reset(height: float) -> void:
+	for e in generator.entities:
+		if is_instance_valid(e):
+			e.queue_free()
+	generator.entities = []
+	generator.next_x = INF
+	_pop_all_shots()
+	player.y = height
+	player.velocity_y = 0
+	auto_target_y = height
+	bird_warning_left = 0
+	hud.set_warnings([])
+
+
+func _mk_time(name_of_time: String) -> void:
+	background.time_index = Background.TIMES.find(name_of_time)
+	background.clock = 2.0
+	background._crossfade(name_of_time)
+	hud.set_day(days_completed + 1, Background.DISPLAY[name_of_time])
+
+
+func _mk_word(text: String, x0: float, top_y: float) -> void:
+	var pattern := MaizePatterns.word(text)
+	for c in MaizePatterns.cells(pattern):
+		generator.add(Entity.maize(), x0 + c.x * 34, top_y - c.y * 34)
+
+
+func _mk_fire_at(targets: Array) -> void:
+	for t in targets:
+		var tp: Vector2 = t
+		_fire_shot(tp, Vector2.ZERO)
+
+
+func _marketing(dt: float) -> void:
+	_mk_clock += dt
+	var due := []
+	for p in _mk_pending:
+		if _mk_clock >= p[0]:
+			due.append(p)
+	for p in due:
+		_mk_pending.erase(p)
+		(p[1] as Callable).call()
+	if state == State.READY:
+		_mk(0.5, func():
+			Save.tutorial_done = true
+			start_run()
+			background.stop_clock())
+		return
+	if state == State.RUNNING:
+		player.invulnerable_until = now + 0.5
+		key_fly = player.y < auto_target_y
+		bird_countdown = 999
+		if realm == T.UNDERWORLD:
+			soul = maxf(soul, 0.4)
+
+	_mk(2.0, func(): _mk_time("morning"))
+	_scene(4.6, "1_jungle", 330.0, func(ax: Callable) -> Array:
+		score = 1840
+		combo = 6
+		combo_time_left = 9
+		_mk_word("OLE!", ax.call(60), 640)
+		generator.add(Entity.mine(), ax.call(560), 280)
+		generator.add(Entity.mine(), ax.call(1000), 560)
+		generator.add(Entity.mine(), ax.call(1120), 250)
+		generator.add(Entity.hoop(), ax.call(820), 330)
+		for i in 3:
+			generator.add(Entity.maize(), ax.call(880 + i * 50), 330)
+		return [Vector2(ax.call(560), 280), Vector2(ax.call(820), 330)])
+
+	_mk(5.6, func():
+		_mk_reset(player.y)
+		player.invulnerable_until = 0
+		_fall_to_underworld())
+	_scene(10.2, "2_xibalba", T.floor_of(T.UNDERWORLD) + 250, func(ax: Callable) -> Array:
+		var fl := T.floor_of(T.UNDERWORLD)
+		soul = 0.42
+		rings_scored = 1
+		hud.set_rings_scored(1)
+		score = 2410
+		generator.add(Entity.ring(), ax.call(560), fl + 300)
+		generator.add(Entity.serpent(T.SERPENT_LENGTH), ax.call(900) + 72, fl + 260)
+		for i in 4:
+			generator.add(Entity.wisp(), ax.call(240 + i * 60), fl + 360 + sin(i * 1.3) * 30)
+		var crumble_x: float = ax.call(400)
+		_mk_later(0.3, func(): _crumble(Vector2(crumble_x, fl + 14), true))
+		return [Vector2(ax.call(560), fl + 300)])
+
+	_mk(11.5, func():
+		_mk_reset(player.y)
+		_rise_to_surface())
+	_mk(14.0, func():
+		_mk_time("midday")
+		_start_eclipse())
+	_scene(18.4, "3_eclipse", 480.0, func(ax: Callable) -> Array:
+		score = 4975
+		combo = 9
+		combo_time_left = 9
+		_mk_word("WOW", ax.call(140), 760)
+		generator.add(Entity.mine(), ax.call(760), 380)
+		generator.add(Entity.mine(), ax.call(1040), 520)
+		generator.add(Entity.mine(), ax.call(540), 300)
+		for i in 5:
+			generator.add(Entity.maize(), ax.call(240 + i * 50), 470)
+		return [Vector2(ax.call(760), 380), Vector2(ax.call(540), 300)])
+
+	_mk(20.0, func():
+		eclipse_time_left = 0
+		background.eclipse = 0
+		_mk_time("twilight")
+		weather.force_storm())
+	_scene(28.0, "4_storm", 560.0, func(ax: Callable) -> Array:
+		score = 6120
+		generator.add(Entity.mine(), ax.call(700), 700)
+		generator.add(Entity.mine(), ax.call(940), 420)
+		for i in 8:
+			generator.add(Entity.maize(), ax.call(300 + i * 55), 600 + sin(i * 0.8) * 80)
+		_mk_later(0.4, func(): weather._strike(view, cam))
+		_mk_later(0.52, func(): weather._strike(view, cam))
+		return [Vector2(ax.call(700), 700)])
+
+	_mk(30.0, func():
+		weather.storm_left = 0
+		weather.intensity = 0
+		_mk_time("morning"))
+	_scene(33.0, "5_rush", 500.0, func(ax: Callable) -> Array:
+		score = 7350
+		var q := Entity.quetzal()
+		generator.add(q, player.x + 40, player.y)
+		_catch_quetzal(q)
+		generator.bonus_mode = true
+		for i in 16:
+			generator.add(Entity.maize(), ax.call(200 + i * 52), 520 + sin(i * 0.55) * 140)
+		return [])
+
+	_mk(39.0, func():
+		rush_time_left = 0
+		_end_rush()
+		_mk_time("evening"))
+	_scene(43.0, "6_aliens", 230.0, func(ax: Callable) -> Array:
+		score = 9080
+		var w := Entity.walker()
+		w.shots_left = 3
+		w.velocity.x = 0
+		generator.add(w, ax.call(900), T.floor_of(T.ABOVE) + T.WALKER_FOOT_DEPTH * T.WALKER_SCALE - 2)
+		var f := Entity.flyer()
+		f.shots_left = 3
+		f.cooldown = 0.1
+		generator.add(f, ax.call(640), 420)
+		generator.add(Entity.mine(), ax.call(380), 520)
+		return [Vector2(ax.call(900), 140)])
+	_mk(44.5, func(): get_tree().quit(0))
+
+
+## Stages one App Store scene. At `at - 1.5` Axol heads for `height` and the level is cleared. At `at`,
+## `build(ax)` places things, where ax(dx) is the world x that will be dx right of Axol when the picture is
+## taken 0.6 s later; it returns the points to fire at.
+func _scene(at: float, shot_name: String, height: float, build: Callable) -> void:
+	_mk(at - 1.5, func():
+		_mk_reset(player.y)
+		auto_target_y = height)
+	_mk(at, func():
+		_mk_reset(height)
+		var base := player.x + scroll_speed * 0.6
+		var targets: Array = build.call(func(dx: float) -> float: return base + dx)
+		# Hold the maize on its fullest frame so words read clearly in a still picture.
+		for e in generator.entities:
+			if is_instance_valid(e) and e.kind == Entity.Kind.MAIZE:
+				(e.spr as Flipbook).stop()
+				e.spr.texture = Art.tex("maize01")
+		_mk_later(0.15, func(): _mk_fire_at(targets)))
+	_mk(at + 0.6, func(): _mk_shot(shot_name))
