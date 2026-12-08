@@ -51,6 +51,15 @@ var part_offsets: Array = []
 ## How far it reaches to the right of its position (so long ones aren't culled early).
 var extent := 0.0
 
+# Demon bats: 0 cruising, 1 the tell (pull up, eyes flare, screech), 2 diving, 3 climbing away.
+var swoop_stage := 0
+var swoop_from := 0.0
+var swoop_to := 0.0
+var swoop_duration := 0.0
+var can_swoop := false
+var eye_glow: Sprite2D
+var flap_frames: Array = []
+
 # Helmet spin: 0 = still, 1 = spinning, 2 = rocking (handled by a tween).
 var _spin := 0.0
 
@@ -385,10 +394,29 @@ static func _aura(size: float, parent_scale: Vector2) -> Sprite2D:
 	return g
 
 
-## A floating skull spirit that bobs up and down.
+## A demon bat from the House of Bats (it took over from the floating skull; the kind keeps its old name).
+## Half are bone bats (a fanged skull on violet wings), half crimson flesh bats on bare bone wings.
 static func skull() -> Entity:
-	var e := Entity.new(Kind.SKULL, Art.tex("axolSkull"), 0.6, 26, 5)
-	e.spr.modulate = Color(0.75, 0.55, 1).lerp(Color.WHITE, 0.5)
-	e.velocity.x = -70
+	var frames: Array = Art.frames("batBone" if randf() < 0.5 else "batFlesh", 3)
+	var e := Entity.new(Kind.SKULL, frames[1], 0.8, 34, 5)
+	e.hit_offset = Vector2(0, 6)
+	e.flap_frames = frames
+	e.flap(false)
+	var g := Art.sprite(Art.tex("batEyeGlow"), true)
+	g.modulate.a = 0
+	g.position = T.v(0, 20)
+	g.z_index = 1
+	g.scale = Vector2(1.5, 1.5)
+	e.add_child(g)
+	e.eye_glow = g
+	e.velocity.x = -90
 	e.phase = randf_range(0, TAU)
+	e.can_swoop = randf() < 0.75
 	return e
+
+
+## The bat's wing beat: up, middle, down, middle.
+func flap(fast: bool) -> void:
+	if flap_frames.size() != 3:
+		return
+	(spr as Flipbook).play([flap_frames[0], flap_frames[1], flap_frames[2], flap_frames[1]], 0.045 if fast else 0.085)

@@ -4,10 +4,10 @@ extends Node
 
 const NAMES := ["pop1", "pop2", "pop3", "shot", "smash", "catch", "hoop", "ring", "wisp", "box", "powerup",
 	"roar", "leap", "land", "ollie", "fall", "rise", "day", "faster", "warning", "crack", "gameover", "newbest",
-	"click", "charge", "laser", "alienboom", "thunder", "thunderfar"]
+	"click", "charge", "laser", "alienboom", "thunder", "thunderfar", "screech"]
 
 const VOLUME := {"pop1": 0.45, "pop2": 0.45, "pop3": 0.45, "shot": 0.3, "smash": 0.7, "fall": 0.8, "roar": 0.8,
-	"click": 0.5, "warning": 0.55, "charge": 0.45, "laser": 0.5, "alienboom": 0.8, "thunder": 0.85, "thunderfar": 0.6}
+	"click": 0.5, "warning": 0.55, "charge": 0.45, "laser": 0.5, "alienboom": 0.8, "thunder": 0.85, "thunderfar": 0.6, "screech": 0.55}
 const MIN_GAP := {"pop1": 0.03, "pop2": 0.03, "pop3": 0.03, "shot": 0.04, "smash": 0.05}
 const MUSIC_VOLUME := 0.55
 const FADE_SECONDS := 1.5

@@ -311,8 +311,8 @@ func _serpent(x: float) -> float:
 func _skulls(x: float, difficulty: float) -> float:
 	var count := 2 + int(difficulty * 2)
 	for i in count:
-		add(Entity.skull(), x + i * 230, randf_range(bottom + 60, top - 60))
-	return count * 230.0
+		add(Entity.skull(), x + i * 300, randf_range(bottom + 60, top - 60))
+	return count * 300.0
 
 
 func _wisp_trail(x: float) -> float:

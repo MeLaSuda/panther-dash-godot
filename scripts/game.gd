@@ -693,9 +693,7 @@ func _update_entities(dt: float) -> void:
 				entity.x += entity.velocity.x * dt
 				_layout_serpent(entity)
 			Entity.Kind.SKULL:
-				entity.timer += dt
-				entity.x += entity.velocity.x * dt
-				entity.y = entity.base_y + sin(entity.timer * 2.2 + entity.phase) * 55
+				_update_bat(entity, dt)
 			Entity.Kind.WISP:
 				entity.timer += dt
 				entity.y = entity.base_y + sin(entity.timer * 3 + entity.phase) * 8
@@ -761,6 +759,67 @@ func _update_stalactite(e: Entity, dt: float) -> void:
 		tw.tween_property(e, "modulate:a", 0.0, 0.1)
 		tw.tween_property(e, "scale:y", 0.3, 0.1)
 		tw.chain().tween_callback(e.queue_free)
+
+
+## A demon bat flutters along. When it gets close (and no other bat is mid-swoop) it gives a clear tell:
+## it pulls up and hangs for half a second, its eyes flare and it screeches. Then it dives to the height
+## Axol was at when it screeched (no homing, so moving always dodges it) and climbs away.
+func _update_bat(bat: Entity, dt: float) -> void:
+	bat.timer += dt
+	match bat.swoop_stage:
+		0:
+			bat.x += bat.velocity.x * dt
+			bat.y = bat.base_y + sin(bat.timer * 2.6 + bat.phase) * 18
+			var ahead := bat.x - player.x
+			if bat.can_swoop and ahead < 640 and ahead > 260 and not _bat_swooping():
+				bat.swoop_stage = 1
+				bat.swoop_duration = 0.5
+				bat.hover_left = 0.5
+				bat.swoop_from = bat.y
+				bat.swoop_to = clampf(player.y, T.floor_of(realm) + 50, T.ceiling_of(realm) - 50)
+				(bat.spr as Flipbook).stop()
+				bat.spr.texture = bat.flap_frames[0]
+				var g := bat.eye_glow
+				var tw := g.create_tween()
+				tw.tween_property(g, "modulate:a", 1.0, 0.1)
+				tw.parallel().tween_property(g, "scale", Vector2(2.4, 2.4), 0.12)
+				tw.tween_property(g, "scale", Vector2(1.7, 1.7), 0.25)
+				Sfx.play("screech")
+				Save.buzz(15)
+		1:
+			bat.hover_left -= dt
+			bat.x += bat.velocity.x * 0.3 * dt
+			var k := 1.0 - maxf(0, bat.hover_left) / bat.swoop_duration
+			bat.y = bat.swoop_from + 30 * sin(k * PI / 2)
+			if bat.hover_left <= 0:
+				bat.swoop_stage = 2
+				bat.swoop_from = bat.y
+				var closing := scroll_speed + absf(bat.velocity.x - 240)
+				bat.swoop_duration = clampf((bat.x - player.x - 20) / closing, 0.3, 0.8)
+				bat.hover_left = bat.swoop_duration
+				bat.flap(true)
+		2:
+			bat.hover_left -= dt
+			var k := 1.0 - maxf(0, bat.hover_left) / bat.swoop_duration
+			var eased := k * k * (3 - 2 * k)
+			bat.x += (bat.velocity.x - 240) * dt
+			bat.y = bat.swoop_from + (bat.swoop_to - bat.swoop_from) * eased
+			bat.zrot = (0.3 if bat.swoop_to < bat.swoop_from else -0.3) * sin(k * PI)
+			if bat.hover_left <= 0:
+				bat.swoop_stage = 3
+				bat.eye_glow.create_tween().tween_property(bat.eye_glow, "modulate:a", 0.0, 0.4)
+				bat.flap(false)
+		_:
+			bat.x += (bat.velocity.x - 140) * dt
+			bat.y += (bat.base_y - bat.y) * minf(1, dt * 1.6)
+			bat.zrot *= 0.9
+
+
+func _bat_swooping() -> bool:
+	for e in generator.entities:
+		if is_instance_valid(e) and e.is_live and e.kind == Entity.Kind.SKULL and (e.swoop_stage == 1 or e.swoop_stage == 2):
+			return true
+	return false
 
 
 # MARK: Quetzal rush
@@ -1909,6 +1968,8 @@ func _marketing(dt: float) -> void:
 		generator.add(Entity.serpent(T.SERPENT_LENGTH), ax.call(900) + 72, fl + 260)
 		for i in 4:
 			generator.add(Entity.wisp(), ax.call(240 + i * 60), fl + 360 + sin(i * 1.3) * 30)
+		generator.add(Entity.skull(), ax.call(590), fl + 420)
+		generator.add(Entity.skull(), ax.call(1150), fl + 200)
 		var crumble_x: float = ax.call(400)
 		_mk_later(0.3, func(): _crumble(Vector2(crumble_x, fl + 14), true))
 		return [Vector2(ax.call(560), fl + 300)])

@@ -105,7 +105,7 @@ const RING_POINTS := 30
 const WISP_POINTS := 2
 const STALACTITE_POINTS := 10
 const SERPENT_POINTS := 25
-const SKULL_POINTS := 15
+const SKULL_POINTS := 20  # the demon bats (they took over from the floating skulls)
 const STALACTITE_TRIGGER_DISTANCE := 280.0
 const INVULNERABLE_TIME := 2.0
 
