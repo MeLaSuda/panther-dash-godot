@@ -251,7 +251,9 @@ func _process(delta: float) -> void:
 	weather.update(dt, view, cam, state == State.RUNNING and realm == T.ABOVE and T.WEATHER_ON and tutorial_step < 0 and not is_eclipse,
 		realm == T.ABOVE and cam.y > -view.y / 2, scroll_speed)
 	background.storminess = weather.storminess
-	lords.update(dt, cam, view, player.point(), soul if realm == T.UNDERWORLD else 1.0, cam.y - view.y / 2 < -40)
+	# Only while actually in the cave: not while rising back up through the floor.
+	var in_cave := realm == T.UNDERWORLD and state != State.RISING and state != State.DEAD and cam.y - view.y / 2 < -40
+	lords.update(dt, cam, view, player.point(), soul if realm == T.UNDERWORLD else 1.0, in_cave)
 	hud.update_altimeter(player.y, ball.y if ball_in_flight and realm == T.ABOVE else NAN, cam.y)
 	_apply_camera()
 	if autoplay:
