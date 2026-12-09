@@ -129,7 +129,7 @@ func show_settings(back: Callable) -> void:
 		[L.t("MUSIC"), func(): return L.t("ON" if Save.music_on else "OFF"), func(): Save.music_on = not Save.music_on],
 		[L.t("VIBRATION"), func(): return L.t("ON" if Save.haptics else "OFF"), func(): Save.haptics = not Save.haptics],
 		[L.t("FIRE MODE"), func(): return L.t("RAPID FIRE" if Save.rapid_fire else "BOUNCY BALL"), func(): Save.rapid_fire = not Save.rapid_fire],
-		[L.t("CONTROLS"), func(): return L.t("FLY RIGHT" if Save.swap_controls else "FLY LEFT"), func(): Save.swap_controls = not Save.swap_controls],
+		[L.t("CONTROLS"), func(): return L.t("LEFT-HANDED" if Save.swap_controls else "RIGHT-HANDED"), func(): Save.swap_controls = not Save.swap_controls],
 		# Switching language redraws this screen so every label changes at once.
 		[L.t("LANGUAGE"), func(): return "ESPAÑOL" if L.spanish() else "ENGLISH", func():
 			Save.language = "en" if L.spanish() else "es"

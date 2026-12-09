@@ -467,6 +467,8 @@ func _fire_shot(target: Vector2, tap_point: Vector2) -> void:
 	if d.length() <= 1:
 		return
 	d = d.normalized()
+	if d.x < 0.2:  # never fire backwards
+		d = Vector2(0.2, (-1.0 if d.y < 0 else 1.0) * sqrt(1 - 0.04))
 	var speed := T.SHOT_SPEED_FACTOR * scroll_speed
 	var v := Vector2(scroll_speed + d.x * speed, d.y * speed)
 	if shots.size() >= T.MAX_SHOTS:
@@ -1589,6 +1591,10 @@ func _touch_began(index: int, p: Vector2) -> void:
 		return
 	var fly_side := p.x > view.x / 2 if Save.swap_controls else p.x < view.x / 2
 	var world_point := Vector2(cam.x - view.x / 2 + p.x, cam.y + view.y / 2 - p.y)
+	# Left-handed, you aim on the left half, where Axol is; treat the tap as if it were on the right half,
+	# so you aim by how high you tap and the ball always flies forward.
+	if Save.swap_controls:
+		world_point.x += view.x / 2
 	if fly_side:
 		fly_touches[index] = true
 	else:
