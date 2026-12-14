@@ -57,6 +57,8 @@ var rush_factor := 1.0
 var rush_streaks: CPUParticles2D
 var eclipse_time_left := 0.0
 var eclipse_due := -1.0
+var bonus: BonusStage = null
+var bonus_due := -1.0  # seconds until the bonus stage starts (after a completed day)
 
 var bird_countdown := 10.0
 var bird_warning_left := 0.0
@@ -70,6 +72,7 @@ var tutorial_taps := 0
 
 # Automated play for CI: --autoplay plays by itself; --shots=DIR also saves screenshots along the way.
 var autoplay := false
+var bonus_test := false  # --bonus-test: a bonus stage a few seconds into the run
 var shots_dir := ""
 ## --marketing=DIR: stages the App Store scenes and saves them, without tap ripples or the test-build label.
 var marketing_dir := ""
@@ -199,6 +202,8 @@ func _parse_args() -> void:
 			Save.language = "es"
 		elif arg == "--english":
 			Save.language = "en"
+		elif arg == "--bonus-test":
+			bonus_test = true
 		elif arg == "--bouncy":
 			Save.rapid_fire = false
 		elif arg == "--rapid":
@@ -248,7 +253,7 @@ func _process(delta: float) -> void:
 	var phase := background.update(cam, view, dt)
 	if phase != "" and state != State.DEAD:
 		_time_of_day_changed(phase)
-	weather.update(dt, view, cam, state == State.RUNNING and realm == T.ABOVE and T.WEATHER_ON and tutorial_step < 0 and not is_eclipse,
+	weather.update(dt, view, cam, state == State.RUNNING and realm == T.ABOVE and T.WEATHER_ON and tutorial_step < 0 and not is_eclipse and bonus == null and bonus_due < 0,
 		realm == T.ABOVE and cam.y > -view.y / 2, scroll_speed)
 	background.storminess = weather.storminess
 	# Only while actually in the cave: not while rising back up through the floor.
@@ -267,12 +272,13 @@ func _update_running(dt: float) -> void:
 	player.step(dt, thrusting, realm)
 	_update_rush(dt)
 	_update_eclipse(dt)
+	_update_bonus(dt)
 	_update_ball(dt)
 	_update_shots(dt)
 	_update_combo(dt)
 	_update_tutorial(dt)
 	if realm == T.ABOVE:
-		if tutorial_step < 0 and not is_rushing:
+		if tutorial_step < 0 and not is_rushing and bonus == null:
 			_update_birds(dt)
 	else:
 		_update_soul(dt)
@@ -519,6 +525,11 @@ func _check_shots() -> void:
 			if _shot_hits(shot, entity):
 				shot.pop()
 				break
+		if bonus != null and shot.is_live:
+			var w := bonus.hit(shot.point(), shot.radius, cam)
+			if not is_nan(w.x):
+				shot.pop()
+				_bonus_hit(w)
 		if state != State.RUNNING:
 			return
 	_prune_shots()
@@ -1359,6 +1370,8 @@ func _time_of_day_changed(phase: String) -> void:
 			L.t("%s. You survived a whole day!  +%d", [L.t(String(sign_info[1])), bonus]), 2.2)
 		Sfx.play("day")
 		Save.buzz(30)
+		if T.BONUS_STAGE_ON and tutorial_step < 0 and bonus == null:
+			bonus_due = 2.6
 	hud.set_day(days_completed + 1, Background.DISPLAY[phase])
 	if phase == "midday" and days_completed + 1 >= T.ECLIPSE_FROM_DAY and tutorial_step < 0 and randf() < T.ECLIPSE_CHANCE:
 		eclipse_due = 4.0
@@ -1368,7 +1381,7 @@ func _update_eclipse(dt: float) -> void:
 	if eclipse_due >= 0:
 		eclipse_due -= dt
 		if eclipse_due < 0:
-			if realm == T.ABOVE and weather.storminess < 0.1:
+			if realm == T.ABOVE and weather.storminess < 0.1 and bonus == null:
 				_start_eclipse()
 	if not is_eclipse:
 		background.eclipse = 0
@@ -1388,6 +1401,61 @@ func _start_eclipse() -> void:
 	hud.show_banner(L.t("ECLIPSE!"), L.t("The sun is devoured: everything scores double"), 2.2)
 	Sfx.play("warning")
 	Save.buzz(40)
+
+
+# MARK: Bonus stage
+
+func _update_bonus(dt: float) -> void:
+	if bonus == null:
+		if bonus_due < 0:
+			return
+		# Wait until Axol is in the open sky and nothing else special is going on.
+		if realm != T.ABOVE or is_rushing or is_eclipse:
+			return
+		bonus_due -= dt
+		if bonus_due < 0:
+			_start_bonus()
+		return
+	bonus.update(dt, cam, player.point())
+	if bonus.finished:
+		_end_bonus()
+
+
+func _start_bonus() -> void:
+	generator.clear()
+	bonus = BonusStage.new(world)
+	hud.show_banner(L.t("BONUS STAGE"), L.t("Shoot them all for a PERFECT!"), 2.0)
+	Sfx.play("warning")
+	Save.buzz(30)
+
+
+func _bonus_hit(w: Vector2) -> void:
+	var boom := Flipbook.burst(Art.frames("alienBoom", 9), 0.035)
+	boom.position = T.v(w.x, w.y)
+	boom.z_index = T.z(20)
+	boom.scale = Vector2(0.6, 0.6)
+	boom.material = Art.add_material
+	world.add_child(boom)
+	score += BonusStage.POINTS
+	_register_hit()
+	_pop_text("+%d" % BonusStage.POINTS, Vector2(w.x, w.y + 50), Color(0.5, 1, 0.6))
+	Sfx.play("alienboom")
+	Save.buzz(8)
+
+
+func _end_bonus() -> void:
+	var hits := bonus.hits
+	bonus.clear()
+	bonus = null
+	generator.next_x = view_right + 400
+	if hits == BonusStage.TOTAL:
+		score += BonusStage.PERFECT_BONUS
+		hud.show_banner(L.t("PERFECT!"), L.t("All %d hit!  +%d bonus", [hits, BonusStage.PERFECT_BONUS]), 2.6)
+		Sfx.play("day")
+		Save.buzz(50)
+	else:
+		hud.show_banner(L.t("HITS %d/%d  +%d", [hits, BonusStage.TOTAL, hits * BonusStage.POINTS]), "", 2.0)
+		Sfx.play("click")
 
 
 # MARK: Damage and death
@@ -1793,7 +1861,7 @@ func _autoplay(dt: float) -> void:
 		key_fly = player.y < auto_target_y
 		auto_fire_clock -= dt
 		if auto_fire_clock <= 0:
-			auto_fire_clock = 0.12
+			auto_fire_clock = 0.12 if not (bonus_test and bonus != null) else 0.5
 			var target := Vector2(player.x + 400, player.y)
 			var best_d := INF
 			for e in generator.entities:
@@ -1805,11 +1873,22 @@ func _autoplay(dt: float) -> void:
 				if d > 60 and d < view.x * 0.7 and d < best_d:
 					best_d = d
 					target = e.point()
+			if bonus != null:
+				var bd := INF
+				for a in bonus.aliens:
+					if a.live and not a.gone and a.node != null and a.pos.x > -250 and a.pos.x < bd:
+						bd = a.pos.x
+						target = cam + a.pos + Vector2(60, 0)
 			var screen := Vector2(target.x - cam.x + view.x / 2, cam.y + view.y / 2 - target.y)
 			if rapid_fire:
 				_fire_shot(target, screen)
 			else:
 				_throw_ball(target)
+	if bonus_test:
+		_auto_event(3.0, func(): bonus_due = 0.01)
+		for t in [6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 25.0, 26.0]:
+			_auto_event(t, func(): _shot("bonus_%04.1f" % t))
+		return
 	# Scripted beats so every part of the game runs at least once.
 	_auto_event(3.0, func(): _shot("01_running"))
 	_auto_event(9.0, func(): _hurt_player_forced())

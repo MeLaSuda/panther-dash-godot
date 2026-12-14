@@ -122,6 +122,8 @@ const CAMERA_FOLLOW := 6.0
 # Background and day cycle
 const TIME_OF_DAY_DURATION := 20.0
 const DAY_BONUS := 250
+## The Galaga-style bonus stage after each completed day. Switch off to ship without it.
+const BONUS_STAGE_ON := true
 const PERFECT_BONUS_PER_MAIZE := 3
 const CROSSFADE_DURATION := 2.5
 

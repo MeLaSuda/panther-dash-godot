@@ -108,6 +108,11 @@ const ES := {
 	"DAY %d · %s": "DÍA %d · %s",
 	"%s. You survived a whole day!  +%d": "%s. ¡Sobreviviste un día entero!  +%d",
 	"THE SUN RETURNS": "VUELVE EL SOL",
+	"BONUS STAGE": "FASE DE BONIFICACIÓN",
+	"Shoot them all for a PERFECT!": "¡Derríbalos a todos para un PERFECTO!",
+	"PERFECT!": "¡PERFECTO!",
+	"HITS %d/%d  +%d": "ACIERTOS %d/%d  +%d",
+	"All %d hit!  +%d bonus": "¡Los %d derribados!  +%d extra",
 	"ECLIPSE!": "¡ECLIPSE!",
 	"The sun is devoured: everything scores double": "El sol es devorado: todo puntúa el doble",
 
