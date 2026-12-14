@@ -766,8 +766,11 @@ func _update_stalactite(e: Entity, dt: float) -> void:
 
 
 ## A demon bat flutters along. When it gets close (and no other bat is mid-swoop) it gives a clear tell:
-## it pulls up and hangs for half a second, its eyes flare and it screeches. Then it dives to the height
-## Axol was at when it screeched (no homing, so moving always dodges it) and climbs away.
+## its eyes flare, it screeches and it hangs in front of Axol, bobbing up and down for about a second
+## (keeping pace, so it stays on screen). Then it locks onto Axol's height and dives (no homing during
+## the dive, so moving always dodges it) and climbs away.
+const BAT_TELL := 1.0
+
 func _update_bat(bat: Entity, dt: float) -> void:
 	bat.timer += dt
 	match bat.swoop_stage:
@@ -775,14 +778,12 @@ func _update_bat(bat: Entity, dt: float) -> void:
 			bat.x += bat.velocity.x * dt
 			bat.y = bat.base_y + sin(bat.timer * 2.6 + bat.phase) * 18
 			var ahead := bat.x - player.x
-			if bat.can_swoop and ahead < 640 and ahead > 260 and not _bat_swooping():
+			var on_screen := view.x * (1.0 - T.PLAYER_SCREEN_X) - 70
+			if bat.can_swoop and ahead < minf(760, on_screen) and ahead > 380 and not _bat_swooping():
 				bat.swoop_stage = 1
-				bat.swoop_duration = 0.5
-				bat.hover_left = 0.5
+				bat.swoop_duration = BAT_TELL
+				bat.hover_left = BAT_TELL
 				bat.swoop_from = bat.y
-				bat.swoop_to = clampf(player.y, T.floor_of(realm) + 50, T.ceiling_of(realm) - 50)
-				(bat.spr as Flipbook).stop()
-				bat.spr.texture = bat.flap_frames[0]
 				var g := bat.eye_glow
 				var tw := g.create_tween()
 				tw.tween_property(g, "modulate:a", 1.0, 0.1)
@@ -791,15 +792,17 @@ func _update_bat(bat: Entity, dt: float) -> void:
 				Sfx.play("screech")
 				Save.buzz(15)
 		1:
+			# The tell: keep pace just ahead of Axol and bob up and down twice, wings beating.
 			bat.hover_left -= dt
-			bat.x += bat.velocity.x * 0.3 * dt
+			bat.x += scroll_speed * 0.6 * dt
 			var k := 1.0 - maxf(0, bat.hover_left) / bat.swoop_duration
-			bat.y = bat.swoop_from + 30 * sin(k * PI / 2)
+			bat.y = bat.swoop_from + 22 * sin(k * PI / 2) + 16 * sin(k * TAU * 2)
 			if bat.hover_left <= 0:
 				bat.swoop_stage = 2
 				bat.swoop_from = bat.y
+				bat.swoop_to = clampf(player.y, T.floor_of(realm) + 50, T.ceiling_of(realm) - 50)
 				var closing := scroll_speed + absf(bat.velocity.x - 240)
-				bat.swoop_duration = clampf((bat.x - player.x - 20) / closing, 0.3, 0.8)
+				bat.swoop_duration = clampf((bat.x - player.x - 20) / closing, 0.35, 0.8)
 				bat.hover_left = bat.swoop_duration
 				bat.flap(true)
 		2:
