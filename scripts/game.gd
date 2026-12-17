@@ -386,6 +386,9 @@ func _update_rising(dt: float) -> void:
 		player.blink(T.INVULNERABLE_TIME)
 		generator.start(view_right + 350, T.ABOVE)
 		bird_countdown = 8
+		# A new day dawned while Axol was in Xibalba: the bonus stage follows straight after the rise.
+		if bonus_due >= 0:
+			bonus_due = minf(bonus_due, 1.8)
 
 
 func _update_soul(dt: float) -> void:
