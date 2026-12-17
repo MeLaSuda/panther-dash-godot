@@ -1366,11 +1366,11 @@ func _score_ring(e: Entity) -> void:
 func _time_of_day_changed(phase: String) -> void:
 	if phase == "dawn":
 		days_completed += 1
-		var bonus := T.DAY_BONUS * days_completed
-		score += bonus
+		var day_points := T.DAY_BONUS * days_completed
+		score += day_points
 		var sign_info := MayaDays.sign_for(days_completed + 1)
 		hud.show_banner(L.t("DAY %d · %s", [days_completed + 1, String(sign_info[0]).to_upper()]),
-			L.t("%s. You survived a whole day!  +%d", [L.t(String(sign_info[1])), bonus]), 2.2)
+			L.t("%s. You survived a whole day!  +%d", [L.t(String(sign_info[1])), day_points]), 2.2)
 		Sfx.play("day")
 		Save.buzz(30)
 		if T.BONUS_STAGE_ON and tutorial_step < 0 and bonus == null:
@@ -1425,6 +1425,7 @@ func _update_bonus(dt: float) -> void:
 
 
 func _start_bonus() -> void:
+	print("BONUS START day=%d t=%.1f" % [days_completed, now])
 	generator.clear()
 	bonus = BonusStage.new(world)
 	hud.show_banner(L.t("BONUS STAGE"), L.t("Shoot them all for a PERFECT!"), 2.0)
