@@ -1426,7 +1426,14 @@ func _update_bonus(dt: float) -> void:
 			_start_bonus()
 		return
 	bonus.update(dt, cam, player.point())
-	if bonus.finished:
+	for e in bonus.events:
+		if e == "tell":
+			Sfx.play("charge")
+			Save.buzz(10)
+	bonus.events.clear()
+	if bonus.crashed:
+		_bonus_crash()
+	elif bonus.finished:
 		_end_bonus()
 
 
@@ -1478,7 +1485,25 @@ func _bonus_hit(w: Vector2) -> void:
 	Save.buzz(8)
 
 
-func _end_bonus() -> void:
+## A diver got Axol: a bang, a knock, and the stage is over - he falls back to Earth.
+func _bonus_crash() -> void:
+	var w := bonus.crash_at
+	var boom := Flipbook.burst(Art.frames("alienBoom", 9), 0.035)
+	boom.position = T.v(w.x, w.y)
+	boom.z_index = T.z(20)
+	boom.scale = Vector2(0.8, 0.8)
+	boom.material = Art.add_material
+	world.add_child(boom)
+	Sfx.play("smash")
+	Save.buzz(60)
+	player.velocity_y = 260
+	var tw := player.create_tween()
+	tw.tween_property(player, "modulate", Color(1, 0.4, 0.4), 0.08)
+	tw.tween_property(player, "modulate", Color.WHITE, 0.4)
+	_end_bonus(true)
+
+
+func _end_bonus(crashed := false) -> void:
 	var hits := bonus.hits
 	bonus.clear()
 	bonus = null
@@ -1496,7 +1521,8 @@ func _end_bonus() -> void:
 		Sfx.play("day")
 		Save.buzz(50)
 	else:
-		hud.show_banner(L.t("HITS %d/%d  +%d", [hits, BonusStage.TOTAL, hits * BonusStage.POINTS]), "", 2.0)
+		var why := L.t("An alien got you! Back to Earth") if crashed else ""
+		hud.show_banner(L.t("HITS %d/%d  +%d", [hits, BonusStage.TOTAL, hits * BonusStage.POINTS]), why, 2.4 if crashed else 2.0)
 		Sfx.play("click")
 
 

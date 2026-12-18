@@ -14,7 +14,11 @@ const TOTAL := WAVES * PER_WAVE
 const SPEED := 560.0  # along the path, screen pixels a second
 const SPACING := 0.17  # seconds between aliens in a stream
 const WAVE_GAP := 3.6  # seconds between wave starts
-const DIVE_SPEED := 640.0
+const DIVE_SPEED := 720.0
+const TELL := 0.5  # a diver shudders this long before it commits
+## Formations stay over on the right, well away from Axol: path x is squeezed into this band.
+const FORMATION_X := 230.0
+const FORMATION_SCALE := 0.62
 const SCALE := 0.34
 const RADIUS := 34.0
 const POINTS := 50
@@ -24,6 +28,11 @@ var world: Node2D
 var clock := -1.6  # a short pause before the first wave
 var hits := 0
 var finished := false
+## A diver reached Axol: the stage is over and he falls back to Earth.
+var crashed := false
+var crash_at := Vector2.ZERO
+## Sounds for the game to play this frame ("tell").
+var events: Array = []
 var aliens: Array = []  # each: {node, path, delay, mirror, dive_at, diving, dive_dir, pos, live, gone}
 var _paths: Array = []
 
@@ -39,9 +48,11 @@ func _init(w: Node2D) -> void:
 			a.path = path
 			a.mirror = paired and i % 2 == 1
 			a.delay = wave * WAVE_GAP + (int(i / 2) if paired else i) * SPACING
-			# Two of each wave peel off part-way and dive toward where Axol is.
-			a.dive_at = randf_range(0.42, 0.62) if i in [2, 5] else INF
+			# Now and then one or two of a wave break off, shudder, and dive straight at Axol.
+			var divers := [3] if wave % 2 == 0 else [2, 6]
+			a.dive_at = randf_range(0.35, 0.6) if i in divers else INF
 			a.diving = false
+			a.tell = 0.0
 			a.dive_dir = Vector2.ZERO
 			a.pos = Vector2(INF, INF)
 			a.live = true
@@ -66,14 +77,29 @@ func update(dt: float, cam: Vector2, player: Vector2) -> void:
 		var screen: Vector2
 		var path: Dictionary = a.path
 		var s := t * SPEED
-		if a.diving:
+		var node0: Node2D = a.node
+		if a.diving and a.tell > 0:
+			# The tell: hold still, shudder and flush red, then lock onto where Axol is and go.
+			a.tell -= dt
+			screen = a.pos
+			var spr0: Sprite2D = node0.get_child(0)
+			spr0.position = Vector2(sin(clock * 70) * 4, 0)
+			spr0.modulate = Color(1, 0.55, 0.5)
+			node0.scale = Vector2.ONE * (1.0 + 0.15 * sin(clock * 30))
+			if a.tell <= 0:
+				spr0.position = Vector2.ZERO
+				node0.scale = Vector2.ONE
+				a.dive_dir = (player - cam - a.pos).normalized()
+		elif a.diving:
 			screen = a.pos + a.dive_dir * DIVE_SPEED * dt
 		else:
-			if s / path.length >= a.dive_at:
+			if a.pos.x != INF and s / path.length >= a.dive_at:
 				a.diving = true
-				var to: Vector2 = player - cam - a.pos
-				a.dive_dir = (to + Vector2(-60, 0)).normalized()
+				a.tell = TELL
+				events.append("tell")
+				continue
 			screen = _point_at(path, s)
+			screen.x = FORMATION_X + screen.x * FORMATION_SCALE
 			if a.mirror:
 				screen.y = -screen.y
 			# Keep the formations in the open sky, clear of the treetops.
@@ -90,6 +116,13 @@ func update(dt: float, cam: Vector2, player: Vector2) -> void:
 			var spr: Sprite2D = node.get_child(0)
 			spr.flip_h = v.x > 40  # the alien art faces left; turn to face the way it flies
 			node.rotation = clampf(-v.y / 1600.0, -0.45, 0.45) * (-1.0 if spr.flip_h else 1.0)
+		# A diver that reaches Axol knocks him out of the stage.
+		if a.diving and a.tell <= 0 and a.live and (cam + screen).distance_to(player) < RADIUS * 0.8 + T.PLAYER_RADIUS:
+			crashed = true
+			crash_at = cam + screen
+			a.live = false
+			_retire(a)
+			continue
 		# Divers that leave the screen are done.
 		if a.diving and (absf(screen.x) > 820 or absf(screen.y) > 460):
 			_retire(a)

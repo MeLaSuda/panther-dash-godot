@@ -111,6 +111,7 @@ const ES := {
 	"BONUS STAGE": "FASE DE BONIFICACIÓN",
 	"Shoot them all for a PERFECT!": "¡Derríbalos a todos para un PERFECTO!",
 	"PERFECT!": "¡PERFECTO!",
+	"An alien got you! Back to Earth": "¡Te alcanzó un alien! De vuelta a la Tierra",
 	"HITS %d/%d  +%d": "ACIERTOS %d/%d  +%d",
 	"All %d hit!  +%d bonus": "¡Los %d derribados!  +%d extra",
 	"ECLIPSE!": "¡ECLIPSE!",
