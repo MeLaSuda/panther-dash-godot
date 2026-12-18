@@ -1928,7 +1928,7 @@ func _autoplay(dt: float) -> void:
 				_throw_ball(target)
 	if bonus_test:
 		_auto_event(3.0, func(): bonus_due = 0.01)
-		for t in [3.6, 4.2, 5.0, 6.0, 8.0, 12.0, 16.0, 20.0, 25.0, 27.5, 28.2, 29.0, 30.5]:
+		for t in [5.0, 6.5, 8.0, 9.5, 12.0, 14.0, 16.0, 18.0, 20.0]:
 			_auto_event(t, func(): _shot("bonus_%04.1f" % t))
 		return
 	# Scripted beats so every part of the game runs at least once.

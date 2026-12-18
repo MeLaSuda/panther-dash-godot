@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cn4o13hy75shr"
-path="res://.godot/imported/spacePlanetRinged.png-61f880e20827214527ffe4f16175e7c2.ctex"
+uid="uid://d1l422xmgaf4q"
+path="res://.godot/imported/spaceConstStar.png-b53838c761855fa430f2d7031d1c1435.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/sprites/spacePlanetRinged.png"
-dest_files=["res://.godot/imported/spacePlanetRinged.png-61f880e20827214527ffe4f16175e7c2.ctex"]
+source_file="res://art/sprites/spaceConstStar.png"
+dest_files=["res://.godot/imported/spaceConstStar.png-b53838c761855fa430f2d7031d1c1435.ctex"]
 
 [params]
 
