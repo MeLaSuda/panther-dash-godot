@@ -75,6 +75,7 @@ var tutorial_taps := 0
 
 # Automated play for CI: --autoplay plays by itself; --shots=DIR also saves screenshots along the way.
 var autoplay := false
+var showcase := false  # --showcase: a scripted ~3 minute tour of every feature (for videos)
 var bonus_test := false  # --bonus-test: a bonus stage a few seconds into the run
 var shots_dir := ""
 ## --marketing=DIR: stages the App Store scenes and saves them, without tap ripples or the test-build label.
@@ -181,7 +182,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	Sfx.play_music("sky")
 
-	if start_immediately or (autoplay and shots_dir == "" and marketing_dir == ""):
+	if start_immediately or (autoplay and shots_dir == "" and marketing_dir == "" and not showcase):
 		start_immediately = false
 		start_run()
 	else:
@@ -207,6 +208,9 @@ func _parse_args() -> void:
 			Save.language = "en"
 		elif arg == "--bonus-test":
 			bonus_test = true
+		elif arg == "--showcase":
+			showcase = true
+			autoplay = true
 		elif arg == "--bouncy":
 			Save.rapid_fire = false
 		elif arg == "--rapid":
@@ -1913,7 +1917,7 @@ func _autoplay(dt: float) -> void:
 		print("AUTOPLAY DONE at %.1f s, score %d, %d m, state %d" % [auto_clock, score, metres, state])
 		get_tree().quit(0)
 		return
-	if shots_dir != "":
+	if shots_dir != "" or showcase:
 		# Screenshot run: start from the home screen, and stay alive except when a scripted beat says otherwise.
 		if state == State.READY:
 			_auto_event(1.5, func(): _shot("00_title"))
@@ -1952,6 +1956,9 @@ func _autoplay(dt: float) -> void:
 				_fire_shot(target, screen)
 			else:
 				_throw_ball(target)
+	if showcase:
+		_showcase_beats()
+		return
 	if bonus_test:
 		_auto_event(3.0, func(): bonus_due = 0.01)
 		for t in [5.0, 6.5, 8.0, 9.5, 12.0, 14.0, 16.0, 18.0, 20.0]:
@@ -1998,6 +2005,36 @@ func _autoplay(dt: float) -> void:
 	_auto_event(76.0, func(): _shot("10_settings"))
 	_auto_event(77.0, func(): menus.show_how_to_play(func(): pass))
 	_auto_event(78.0, func(): _shot("11_how_to_play"))
+
+
+## The showcase tour: every feature in about three minutes. The day changes by itself at ~103 s, which
+## brings on the space bonus stage.
+func _showcase_beats() -> void:
+	_auto_event(24.0, func(): _hurt_player_forced())  # into Xibalba
+	_auto_event(36.0, func():
+		if realm == T.UNDERWORLD:
+			_crumble(Vector2(player.x + 320, T.floor_of(realm) + 14), true)
+			_crumble(Vector2(player.x + 600, player.y + 60), false))
+	_auto_event(44.0, func():
+		if realm == T.UNDERWORLD and state == State.RUNNING:
+			_rise_to_surface())
+	_auto_event(50.0, func(): weather.force_storm())
+	_auto_event(64.0, func():
+		if state == State.RUNNING and realm == T.ABOVE:
+			_start_eclipse())
+	_auto_event(78.0, func():
+		var q := Entity.quetzal()
+		generator.add(q, player.x + 200, player.y))
+	_auto_event(140.0, func():
+		rapid_fire = false  # show Bouncy Ball mode
+		Save.rapid_fire = false)
+	_auto_event(160.0, func(): _hurt_player_forced())
+	_auto_event(166.0, func():
+		if state == State.RUNNING:
+			player.invulnerable_until = 0
+			_die("Taken by Xibalba"))
+	_auto_event(172.0, func(): menus.show_settings(func(): pass))
+	_auto_event(176.0, func(): menus.show_how_to_play(func(): pass))
 
 
 func _auto_event(at: float, action: Callable) -> void:
