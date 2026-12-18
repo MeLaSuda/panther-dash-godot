@@ -220,7 +220,7 @@ func _maize_pattern(x: float) -> float:
 	elif roll < 0.72:
 		pattern = MaizePatterns.shape()
 	else:
-		pattern = MaizePatterns.word(MaizePatterns.WORDS.pick_random())
+		pattern = MaizePatterns.word(MaizePatterns.random_word())
 	return _place(pattern, x)
 
 

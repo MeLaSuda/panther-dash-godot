@@ -2,7 +2,10 @@ class_name MaizePatterns
 ## Shapes and words drawn in maize. '#' is a maize; the first row is the top.
 
 ## The studio's own words, then the originals.
-const WORDS := ["AXOL", "ME LA SUDA", "BUZZY", "SWEET AS", "GOLFO", "OLE!", "VIVA", "YUM", "HOLA", "WOW", "POP", "MAIZE", "GO!", "ZAP"]
+## Featured words for this version: half of all maize words are one of these.
+const FEATURED := ["GOLFO", "GOLFA"]
+const FEATURED_CHANCE := 0.5
+const WORDS := ["AXOL", "ME LA SUDA", "BUZZY", "SWEET AS", "GOLFO", "GOLFA", "OLE!", "VIVA", "YUM", "HOLA", "WOW", "POP", "MAIZE", "GO!", "ZAP"]
 
 const FONT := {
 	"A": [" ### ", "#   #", "#   #", "#####", "#   #", "#   #", "#   #"],
@@ -38,6 +41,12 @@ const SHAPES := [
 	["DIAMOND", ["   #   ", "  # #  ", " # # # ", "# # # #", " # # # ", "  # #  ", "   #   "]],
 	["SKULL", [" ##### ", "#######", "#  #  #", "#######", " ## ## ", " # # # "]],
 ]
+
+
+static func random_word() -> String:
+	if randf() < FEATURED_CHANCE:
+		return FEATURED.pick_random()
+	return WORDS.pick_random()
 
 
 ## A pattern is a dictionary: {name, rows}.
