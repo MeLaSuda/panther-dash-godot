@@ -1,8 +1,8 @@
 class_name SpaceLayer
 extends Node2D
 
-## Deep space for the bonus stage: black sky, two drifting star layers, the Milky Way, Venus, two planets,
-## the curve of the Earth below and the odd comet. It sits in front of the sky and clouds but behind
+## Cartoon space for the bonus stage: an indigo-violet sky, soft nebula clouds, two drifting star layers, Venus, two planets,
+## a small Earth and the odd comet. It sits in front of the sky and clouds but behind
 ## everything that plays, follows the camera, and fades in on the way up and out on the way down.
 
 const FADE_IN := 2.0
@@ -33,8 +33,7 @@ func _init() -> void:
 	z_index = T.z(-93)
 	modulate.a = 0
 	_black = Sprite2D.new()
-	_black.texture = Art.white
-	_black.modulate = Color(0.02, 0.02, 0.06)
+	_black.texture = Art.tex("spaceSky")  # indigo at the top fading to violet
 	add_child(_black)
 	_milky = _sprite("spaceMilkyWay")
 	for i in 6:
@@ -78,7 +77,7 @@ func update(dt: float, cam: Vector2, view: Vector2) -> void:
 	position = T.v(cam.x, cam.y)
 	var w := view.x + 8
 	var h := view.y + 8
-	_black.scale = Vector2(w, h)
+	_black.scale = Vector2((w + 80) / 8.0, (h + 80) / 640.0)
 	# Local coordinates here are y-down, origin at the screen centre.
 	_tile(_far, cam.x * 0.03, -rush * 0.35, view)
 	_tile(_near, cam.x * 0.09, -rush * 1.0, view)
@@ -88,8 +87,8 @@ func update(dt: float, cam: Vector2, view: Vector2) -> void:
 	_ringed.position = Vector2(view.x * 0.31, -view.y * 0.13 - rush * 0.32)
 	_ringed.rotation = sin(_time * 0.2) * 0.04
 	_small.position = Vector2(-view.x * 0.31, -view.y * 0.26 - rush * 0.28)
-	_earth.position = Vector2(0, view.y / 2 - 30 + rush * 0.3)  # the Earth rises into view, and sinks away again
-	_earth.scale = Vector2(maxf(1, w / 1800.0), 1)
+	# Home: a little cartoon Earth low on the left that rises into view, and sinks away again.
+	_earth.position = Vector2(-view.x * 0.37, view.y * 0.30 + rush * 0.3)
 	_update_comets(dt, view)
 
 
