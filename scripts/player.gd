@@ -22,6 +22,10 @@ var spr: Flipbook
 var _held_ball: Sprite2D
 var _ghost_glow: Sprite2D
 var _blink: Tween
+## Space (the bonus stage): lighter gravity, a floor in mid-air and a bubble helmet.
+var gravity_scale := 1.0
+var space_floor := -INF
+var _helmet: Sprite2D
 
 
 func _init() -> void:
@@ -52,7 +56,7 @@ func ceiling_level(realm: int) -> float:
 
 
 func step(dt: float, thrusting: bool, realm: int) -> void:
-	velocity_y += (T.GRAVITY + (T.THRUST if thrusting else 0.0)) * dt
+	velocity_y += (T.GRAVITY * gravity_scale + (T.THRUST if thrusting else 0.0)) * dt
 	velocity_y = clampf(velocity_y, T.MAX_FALL, T.MAX_RISE)
 	y += velocity_y * dt
 	var grounded := false
@@ -63,6 +67,9 @@ func step(dt: float, thrusting: bool, realm: int) -> void:
 	if y >= ceiling_level(realm):
 		y = ceiling_level(realm)
 		velocity_y = minf(0, velocity_y)
+	if y < space_floor:
+		y = space_floor
+		velocity_y = maxf(0, velocity_y) * 0.5
 	if grounded and not thrusting:
 		_set_pose(Pose.RUNNING)
 	else:
@@ -87,6 +94,27 @@ func step_dead(dt: float, realm: int) -> void:
 		velocity_y = 0
 	else:
 		zrot += 5 * dt
+
+
+func set_helmet(on: bool) -> void:
+	if on and _helmet == null:
+		_helmet = Sprite2D.new()
+		_helmet.texture = Art.tex("spaceHelmet")
+		_helmet.position = T.v(13, 21)
+		_helmet.z_index = 2
+		_helmet.scale = Vector2(0.2, 0.2)
+		add_child(_helmet)
+		var tw := _helmet.create_tween()
+		tw.tween_property(_helmet, "scale", Vector2(1.15, 1.15), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_helmet, "scale", Vector2.ONE, 0.12)
+	elif not on and _helmet != null:
+		var h := _helmet
+		_helmet = null
+		var tw := h.create_tween()
+		tw.tween_property(h, "position", h.position + Vector2(18, -60), 0.45).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(h, "rotation", 1.2, 0.45)
+		tw.parallel().tween_property(h, "modulate:a", 0.0, 0.45)
+		tw.tween_callback(h.queue_free)
 
 
 func set_ghost(ghost: bool) -> void:

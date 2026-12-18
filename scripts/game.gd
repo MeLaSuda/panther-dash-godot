@@ -58,6 +58,9 @@ var rush_streaks: CPUParticles2D
 var eclipse_time_left := 0.0
 var eclipse_due := -1.0
 var bonus: BonusStage = null
+var space: SpaceLayer = null
+var space_launch := false  # Axol is blasting up into space
+const SPACE_GRAVITY := 0.45
 var bonus_due := -1.0  # seconds until the bonus stage starts (after a completed day)
 
 var bird_countdown := 10.0
@@ -269,7 +272,8 @@ func _update_running(dt: float) -> void:
 	run_speed = T.START_SPEED + (T.MAX_SPEED - T.START_SPEED) * difficulty
 	_announce_speed_tier()
 	player.x += scroll_speed * dt
-	player.step(dt, thrusting, realm)
+	player.step(dt, thrusting or space_launch, realm)
+	_update_space(dt)
 	_update_rush(dt)
 	_update_eclipse(dt)
 	_update_bonus(dt)
@@ -306,6 +310,8 @@ func _update_camera(dt: float) -> void:
 	else:
 		low = T.camera_min(realm)
 		high = T.camera_max(realm)
+	if space != null and not space.leaving and not space_launch:
+		low = high  # in space the camera holds still at the top of the sky
 	var target_y := clampf(player.y + 40, low, high)
 	if state != State.DEAD:
 		cam.x = player.x + camera_lead
@@ -1425,12 +1431,37 @@ func _update_bonus(dt: float) -> void:
 
 
 func _start_bonus() -> void:
-	print("BONUS START day=%d t=%.1f" % [days_completed, now])
 	generator.clear()
 	bonus = BonusStage.new(world)
-	hud.show_banner(L.t("BONUS STAGE"), L.t("Shoot them all for a PERFECT!"), 2.0)
-	Sfx.play("warning")
+	bonus.clock = -3.6  # the waves start once Axol has reached space
+	# Lift-off: helmet on, and up he goes while the sky turns to space around him.
+	space = SpaceLayer.new()
+	world.add_child(space)
+	space_launch = true
+	player.set_helmet(true)
+	player.gravity_scale = SPACE_GRAVITY
+	hud.show_banner(L.t("BONUS STAGE"), L.t("Shoot them all for a PERFECT!"), 2.4)
+	Sfx.play("rise")
 	Save.buzz(30)
+
+
+func _space_floor() -> float:
+	return T.camera_max(T.ABOVE) - 150  # 150 px below the middle of the screen
+
+
+func _update_space(dt: float) -> void:
+	if space == null:
+		return
+	if space_launch:
+		player.velocity_y = maxf(player.velocity_y, 1100)
+		if player.y >= _space_floor() + 160:
+			space_launch = false
+			player.velocity_y = 200
+			player.space_floor = _space_floor()
+	space.update(dt, cam, view)
+	if space.is_gone():
+		space.queue_free()
+		space = null
 
 
 func _bonus_hit(w: Vector2) -> void:
@@ -1452,6 +1483,13 @@ func _end_bonus() -> void:
 	bonus.clear()
 	bonus = null
 	generator.next_x = view_right + 400
+	# Back down to Earth.
+	if space != null:
+		space.leave()
+	space_launch = false
+	player.space_floor = -INF
+	player.gravity_scale = 1.0
+	player.set_helmet(false)
 	if hits == BonusStage.TOTAL:
 		score += BonusStage.PERFECT_BONUS
 		hud.show_banner(L.t("PERFECT!"), L.t("All %d hit!  +%d bonus", [hits, BonusStage.PERFECT_BONUS]), 2.6)
@@ -1890,7 +1928,7 @@ func _autoplay(dt: float) -> void:
 				_throw_ball(target)
 	if bonus_test:
 		_auto_event(3.0, func(): bonus_due = 0.01)
-		for t in [6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 25.0, 26.0]:
+		for t in [3.6, 4.2, 5.0, 6.0, 8.0, 12.0, 16.0, 20.0, 25.0, 27.5, 28.2, 29.0, 30.5]:
 			_auto_event(t, func(): _shot("bonus_%04.1f" % t))
 		return
 	# Scripted beats so every part of the game runs at least once.
