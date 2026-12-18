@@ -1,7 +1,8 @@
 class_name MaizePatterns
 ## Shapes and words drawn in maize. '#' is a maize; the first row is the top.
 
-const WORDS := ["OLE!", "VIVA", "YUM", "AXOL", "HOLA", "WOW", "POP", "MAIZE", "GO!", "ZAP"]
+## The studio's own words, then the originals.
+const WORDS := ["AXOL", "ME LA SUDA", "BUZZY", "SWEET AS", "GOLFO", "OLE!", "VIVA", "YUM", "HOLA", "WOW", "POP", "MAIZE", "GO!", "ZAP"]
 
 const FONT := {
 	"A": [" ### ", "#   #", "#   #", "#####", "#   #", "#   #", "#   #"],
@@ -20,6 +21,12 @@ const FONT := {
 	"Y": ["#   #", "#   #", " # # ", "  #  ", "  #  ", "  #  ", "  #  "],
 	"Z": ["#####", "    #", "   # ", "  #  ", " #   ", "#    ", "#####"],
 	"!": ["#", "#", "#", "#", "#", " ", "#"],
+	"B": ["#### ", "#   #", "#   #", "#### ", "#   #", "#   #", "#### "],
+	"D": ["#### ", "#   #", "#   #", "#   #", "#   #", "#   #", "#### "],
+	"F": ["#####", "#    ", "#    ", "#### ", "#    ", "#    ", "#    "],
+	"S": [" ####", "#    ", "#    ", " ### ", "    #", "    #", "#### "],
+	"T": ["#####", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", "  #  "],
+	" ": ["  ", "  ", "  ", "  ", "  ", "  ", "  "],
 }
 
 const SHAPES := [
