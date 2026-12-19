@@ -4,7 +4,7 @@ class_name MaizePatterns
 ## The studio's own words, then the originals.
 ## Featured words for this version: half of all maize words are one of these.
 const FEATURED := ["GOLFO", "GOLFA"]
-const FEATURED_CHANCE := 0.5
+const FEATURED_CHANCE := 0.0  # 0 = every word equally likely
 const WORDS := ["AXOL", "ME LA SUDA", "BUZZY", "SWEET AS", "GOLFO", "GOLFA", "OLE!", "VIVA", "YUM", "HOLA", "WOW", "POP", "MAIZE", "GO!", "ZAP"]
 
 const FONT := {
