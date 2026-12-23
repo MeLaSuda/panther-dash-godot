@@ -6,7 +6,9 @@ class_name T
 const VIEW_HEIGHT := 640.0
 const SKY_SCREENS := 2.5
 const WORLD_HEIGHT := SKY_SCREENS * VIEW_HEIGHT
-const GROUND_Y := 45.0
+# The path occupies the bottom 44 pixels of the artwork. Set the gameplay
+# floor near its centre so the running sprite's feet sit on the path.
+const GROUND_Y := 23.0
 const CEILING_MARGIN := 30.0
 
 # Player
@@ -18,9 +20,9 @@ const PLAYER_RADIUS := 26.0
 const PLAYER_SCREEN_X := 0.28
 
 # Run speed and difficulty
-const START_SPEED := 430.0
-const MAX_SPEED := 950.0
-const FULL_DIFFICULTY_METRES := 1500.0
+const START_SPEED := 355.0
+const MAX_SPEED := 760.0
+const FULL_DIFFICULTY_METRES := 2400.0
 const MOVING_MINES := 1.0
 const BIRD_RATE := 1.0
 const HELMET_SPIN := 70.0  # degrees per second
@@ -28,7 +30,7 @@ const HELMET_SPIN := 70.0  # degrees per second
 # Quetzal rush
 const QUETZAL_EVERY_METRES := 450.0
 const RUSH_DURATION := 5.0
-const RUSH_SPEED := 1.8
+const RUSH_SPEED := 1.55
 const QUETZAL_POINTS := 50
 
 # Eclipse
@@ -93,7 +95,7 @@ const HOOP_POINTS := 25
 
 # Underworld (Xibalba)
 const UNDERWORLD_BASE := -840.0
-const CAVE_FLOOR_HEIGHT := 52.0
+const CAVE_FLOOR_HEIGHT := 23.0
 const CAVE_CEILING_DEPTH := 100.0
 const SOUL_SECONDS := 26.0
 const SOUL_SECONDS_PER_TRIP := 4.0

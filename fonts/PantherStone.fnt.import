@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://coitxjp5dcmqc"
+path="res://.godot/imported/PantherStone.fnt-0110dfe7027a093f0323a46045f14678.fontdata"
+
+[deps]
+
+source_file="res://fonts/PantherStone.fnt"
+dest_files=["res://.godot/imported/PantherStone.fnt-0110dfe7027a093f0323a46045f14678.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

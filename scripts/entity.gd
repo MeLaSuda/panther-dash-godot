@@ -2,7 +2,7 @@ class_name Entity
 extends WNode
 ## Anything placed in the level: hazards, pickups, hoops and ballgame rings (Entity.swift).
 
-enum Kind { MINE, BIRD, MAIZE, HOOP, WALKER, FLYER, LASER, QUETZAL, RING, WISP, STALACTITE, SERPENT, SKULL }
+enum Kind { MINE, BIRD, MAIZE, HOOP, WALKER, FLYER, LASER, QUETZAL, RING, WISP, STALACTITE, SERPENT, SKULL, SPACE_HELMET }
 
 var kind: int = Kind.MINE
 ## Collision radius in world units (already includes the sprite's scale).
@@ -24,6 +24,7 @@ var group := 0
 
 # Aliens
 var health := 1
+var on_foot := false
 var hurt_until := 0.0
 var shots_left := 0
 var cooldown := 0.0
@@ -39,8 +40,7 @@ var gun_node: Node2D
 var gun_sprite: Sprite2D
 var charge_glow: Sprite2D
 var glow: Node2D  # the hoop's / ring's pulsing glow
-var leg_front: Node2D
-var leg_back: Node2D
+var walker_frames: Array = []
 ## The main picture.
 var spr: Sprite2D
 
@@ -60,10 +60,6 @@ var can_swoop := false
 var eye_glow: Sprite2D
 var flap_frames: Array = []
 
-# Helmet spin: 0 = still, 1 = spinning, 2 = rocking (handled by a tween).
-var _spin := 0.0
-
-
 func _init(k: int = Kind.MINE, texture: Texture2D = null, s: float = 1.0, r: float = 20.0, zz: float = 0.0) -> void:
 	kind = k
 	radius = r
@@ -73,11 +69,6 @@ func _init(k: int = Kind.MINE, texture: Texture2D = null, s: float = 1.0, r: flo
 		spr = Flipbook.new()
 		spr.texture = texture
 		add_child(spr)
-
-
-func _process(delta: float) -> void:
-	if _spin != 0.0:
-		rotation += _spin * delta
 
 
 var is_hazard: bool:
@@ -163,32 +154,32 @@ static func _pulse(node: CanvasItem, low: float, high: float, down: float, up: f
 
 # MARK: Above
 
-## A floating conquistador helmet with a skull inside. Its red eyes pulse; half rock ±30°, half spin.
+## An upright floating conquistador skull, with a gentle hover and double eye flash.
 static func mine() -> Entity:
 	var e := Entity.new(Kind.MINE, Art.tex("helmetMine"), 0.45, 36, 5)
+	var visual := Node2D.new()
+	e.add_child(visual)
+	e.remove_child(e.spr)
+	visual.add_child(e.spr)
+	e.spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var eyes := Art.sprite(Art.tex("helmetEyes"), true)
 	eyes.z_index = 1
-	e.add_child(eyes)
+	eyes.modulate.a = 0.1
+	visual.add_child(eyes)
 	var start_delay := randf_range(0, 0.9)
-	Art.when_in_tree(eyes, func():
-		var tw := eyes.create_tween()
-		tw.tween_interval(start_delay)
-		tw.tween_callback(func(): Entity._pulse(eyes, 0.1, 1.0, 0.45, 0.2, 0.25)))
-	var speed := deg_to_rad(T.HELMET_SPIN)
-	if randf() < 0.5:
-		var limit := PI / 6.0
-		var swing := 2.0 * limit / speed
-		e.rotation = randf_range(-limit, limit)
-		Art.when_in_tree(e, func():
-			var rock := e.create_tween()
-			rock.tween_property(e, "rotation", limit, maxf(0.01, absf(e.rotation - limit) / speed))
-			rock.tween_callback(func():
-				var loop := e.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-				loop.tween_property(e, "rotation", -limit, swing)
-				loop.tween_property(e, "rotation", limit, swing)))
-	else:
-		e.rotation = randf_range(0, TAU)
-		e._spin = speed * (1.0 if randf() < 0.5 else -1.0)
+	Art.when_in_tree(visual, func():
+		var hover := visual.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		hover.tween_property(visual, "position:y", -12.0, 0.95)
+		hover.tween_property(visual, "position:y", 0.0, 0.95)
+		var begin := eyes.create_tween()
+		begin.tween_interval(start_delay)
+		begin.tween_callback(func():
+			var blink := eyes.create_tween().set_loops()
+			blink.tween_property(eyes, "modulate:a", 1.0, 0.16)
+			blink.tween_property(eyes, "modulate:a", 0.12, 0.14)
+			blink.tween_property(eyes, "modulate:a", 1.0, 0.13)
+			blink.tween_property(eyes, "modulate:a", 0.1, 0.32)
+			blink.tween_interval(0.65)))
 	return e
 
 
@@ -223,6 +214,18 @@ static func maize() -> Entity:
 	return e
 
 
+## A space helmet sits on the path until Axel runs into it.
+static func space_helmet() -> Entity:
+	var e := Entity.new(Kind.SPACE_HELMET, Art.tex("spaceHelmet"), 1.0, 37.0, 8)
+	var shine := Art.sprite(Art.tex("laserGlow"), true)
+	shine.scale = Vector2(0.7, 0.7)
+	shine.modulate = Color(0.55, 0.88, 1.0, 0.4)
+	shine.z_index = -1
+	e.add_child(shine)
+	Entity._pulse(shine, 0.15, 0.50, 0.55, 0.55)
+	return e
+
+
 ## A gold hoop split into back and front halves so the ball visibly passes through.
 static func hoop() -> Entity:
 	var e := Entity.new(Kind.HOOP, Art.tex("hoopBack"), 1, 46, 4)
@@ -241,49 +244,50 @@ static func hoop() -> Entity:
 
 # MARK: Aliens
 
-## A little green alien in a glass dome on two mechanical legs. Stops, charges and fires. Takes two hits.
-static func walker() -> Entity:
-	var e := Entity.new(Kind.WALKER, null, T.WALKER_SCALE, 51, 5)
-	e.hit_offset = Vector2(0, -6)
-	e.health = 2
+## The green alien patrols on foot or rides a small mechanical walker.
+static func walker(on_foot := false) -> Entity:
+	var e := Entity.new(Kind.WALKER, null, T.WALKER_SCALE, 29 if on_foot else 51, 5)
+	e.on_foot = on_foot
+	e.hit_offset = Vector2(0, -47 if on_foot else -24)
+	e.health = 1
 	e.aim_limit = 0.38
-	var pivot_y := -57.0
+	var variant := "foot" if on_foot else "buggy"
+	for i in range(1, 5):
+		e.walker_frames.append(Art.tex("alien-redraw/%s-%d" % [variant, i]))
 	var body := Sprite2D.new()
-	body.texture = Art.tex("alienWalk")
-	body.offset = Vector2(0, pivot_y)  # texture centre sits 57 above the pivot
-	body.position = T.v(0, pivot_y)
+	body.texture = e.walker_frames[0]
+	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	body.offset.y = T.WALKER_FOOT_DEPTH - body.texture.get_height() / 2.0
 	e.add_child(body)
-	e.gun_node = body
 	e.gun_sprite = body
-	e.muzzle = Vector2(-78, 0)  # relative to the dome's pivot, as on iOS
-	var back := Sprite2D.new()
-	back.texture = Art.tex("alienLegBack")
-	var bh := back.texture.get_size().y
-	back.offset = Vector2(0, 0.47 * bh)
-	back.position = T.v(-18, -65)
-	back.z_index = -1
-	back.modulate = Color(0.25, 0.25, 0.4).lerp(Color.WHITE, 0.65)
-	e.add_child(back)
-	e.leg_back = back
-	var front := Sprite2D.new()
-	front.texture = Art.tex("alienLegFront")
-	var fh := front.texture.get_size().y
-	front.offset = Vector2(0, 0.47 * fh)
-	front.position = T.v(8, -65)
-	front.z_index = 1
-	e.add_child(front)
-	e.leg_front = front
+	var pivot := Node2D.new()
+	# The foot alien fires from its hand; the buggy fires from its forward lamp.
+	pivot.position = Vector2(-29, 83) if on_foot else Vector2(-65, 69)
+	e.add_child(pivot)
+	e.gun_node = pivot
+	e.muzzle = Vector2.ZERO
 	e._add_charge_glow()
 	e.velocity.x = -55
 	e.phase = randf_range(0, TAU)
 	return e
 
 
-## The same alien flying its dome. Parks in front of you, fires darts, then zooms off. One hit.
+## Matching walker body with animated jet thrusters.
+static func jet_frames() -> Array:
+	var frames: Array = []
+	for i in range(1, 5):
+		frames.append(Art.tex("alien-redraw/jet-%d" % i))
+	return frames
+
+
+## The same alien flying its buggy. Parks in front of you, fires darts, then zooms off. One hit.
 static func flyer() -> Entity:
-	var e := Entity.new(Kind.FLYER, Art.tex("alienFly"), 0.61, 48, 6)
+	var e := Entity.new(Kind.FLYER, Art.tex("alien-redraw/jet-1"), T.WALKER_SCALE, 48, 6)
+	var flipbook := e.spr as Flipbook
+	flipbook.play(jet_frames(), 0.11)
+	flipbook.randomize_phase()
 	e.hit_offset = Vector2(0, 4)
-	e.muzzle = Vector2(-78, -39)
+	e.muzzle = Vector2(-57, -22)
 	e.aim_limit = 0.7
 	e.gun_node = e
 	e.gun_sprite = e.spr
@@ -293,16 +297,18 @@ static func flyer() -> Entity:
 
 
 ## A green laser bolt, turned to face its direction of travel (y-up direction).
-static func laser(direction: Vector2, s: float) -> Entity:
-	var e := Entity.new(Kind.LASER, Art.tex("laserBolt"), s, 10 * s, 9)
-	e.zrot = atan2(direction.y, direction.x) - PI
-	e.hit_offset = Vector2(direction.x * 20 * s, direction.y * 20 * s)
-	var g := Art.sprite(Art.tex("laserGlow"), true)
-	g.modulate.a = 0.7
-	g.scale = Vector2(0.6, 0.6)
-	g.position = Vector2(-20, 0)
-	g.z_index = -1
-	e.add_child(g)
+static func laser(_direction: Vector2, s: float) -> Entity:
+	var e := Entity.new(Kind.LASER, null, s, 9.0 * s, 9)
+	var glow := Art.sprite(Art.tex("laserGlow"), true)
+	glow.modulate = Color(0.35, 1.0, 0.55, 0.70)
+	glow.scale = Vector2.ONE * (31.0 / glow.texture.get_width())
+	e.add_child(glow)
+	var core := Art.sprite(Art.laser_core)
+	core.scale = Vector2(2.0, 2.0)
+	core.modulate = Color("d9ffad")
+	core.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	core.material = Art.pixel_material
+	e.add_child(core)
 	return e
 
 
@@ -318,6 +324,30 @@ func _add_charge_glow() -> void:
 # MARK: Xibalba
 
 ## A stone ballgame ring; the ball threads through between its back and front halves.
+# The ring is viewed edge-on: its top and bottom have solid rounded rims.
+const RING_RIM_CENTER := 72.0
+const RING_RIM_RADIUS := 12.0
+
+
+func ring_rim_impact(from: Vector2, to: Vector2, projectile_radius: float) -> Vector3:
+	var first := -1.0
+	var center := Vector2.ZERO
+	for side in [-1.0, 1.0]:
+		var rim := point() + Vector2(0.0, side * RING_RIM_CENTER)
+		var hit := Geometry2D.segment_intersects_circle(from, to, rim, RING_RIM_RADIUS + projectile_radius)
+		if hit >= 0.0 and (first < 0.0 or hit < first):
+			first = hit
+			center = rim
+	return Vector3(center.x, center.y, first)
+
+
+func crosses_ring(from: Vector2, to: Vector2, projectile_radius: float) -> bool:
+	if from.x >= x or to.x < x:
+		return false
+	var crossing_y := lerpf(from.y, to.y, (x - from.x) / (to.x - from.x))
+	return absf(crossing_y - y) < RING_RIM_CENTER - RING_RIM_RADIUS - projectile_radius
+
+
 static func ring() -> Entity:
 	var e := Entity.new(Kind.RING, Art.tex("ringBack"), 1, 44, 4)
 	var front := Sprite2D.new()
@@ -330,6 +360,25 @@ static func ring() -> Entity:
 	e.add_child(g)
 	e.glow = g
 	Entity._pulse(g, 0.15, 0.4, 0.7, 0.7)
+	var sparkles := CPUParticles2D.new()
+	sparkles.amount = 18
+	sparkles.lifetime = 1.6
+	sparkles.texture = Art.white
+	sparkles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	sparkles.emission_rect_extents = Vector2(16, 54)
+	sparkles.direction = Vector2.UP
+	sparkles.spread = 58.0
+	sparkles.gravity = Vector2(0, -5)
+	sparkles.initial_velocity_min = 8.0
+	sparkles.initial_velocity_max = 32.0
+	sparkles.scale_amount_min = 0.35
+	sparkles.scale_amount_max = 0.80
+	sparkles.z_index = 81
+	var shimmer := Gradient.new()
+	shimmer.colors = PackedColorArray([Color(1, 0.80, 0.40, 0.0), Color("ffe5a7"), Color(0.25, 0.90, 0.85, 0.0)])
+	shimmer.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	sparkles.color_ramp = shimmer
+	e.add_child(sparkles)
 	return e
 
 
@@ -419,4 +468,11 @@ static func skull() -> Entity:
 func flap(fast: bool) -> void:
 	if flap_frames.size() != 3:
 		return
-	(spr as Flipbook).play([flap_frames[0], flap_frames[1], flap_frames[2], flap_frames[1]], 0.045 if fast else 0.085)
+	var wings := spr as Flipbook
+	var frame_time := 0.10 if fast else 0.16
+	if wings.playing:
+		# Speed changes preserve the current phase instead of snapping to an upstroke.
+		wings.time_per_frame = frame_time
+	else:
+		wings.play([flap_frames[0], flap_frames[1], flap_frames[2], flap_frames[1]], frame_time)
+		wings.randomize_phase()

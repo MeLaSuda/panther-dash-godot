@@ -10,18 +10,33 @@ const LOW_SOUL := Color(1, 0.35, 0.3)
 var screen := Vector2(1386, 640)
 var distance_label: Label
 var score_label: Label
+var corn_label: Label
+var corn_icon: TextureRect
+var corn_visible := true
+var life_system := true
+var corn_flash := 0.0
+var corn_pickup_flash := 0.0
 var multiplier_label: Label
 var day_label: Label
 var ball_icon: TextureRect
 var ball_label: Label
 var banner_title: Label
 var banner_subtitle: Label
-var soul_label: Label
+var ring_instructions: Label
+var ring_feedback: Label
+var soul_icon: TextureRect
+var _ring_tween: Tween
+var _instructions_tween: Tween
+var soul_flash := 0.0
+var soul_pickup_flash := 0.0
 var _banner_tween: Tween
 
 var running_visible := false
 var underworld_visible := false
 var soul := 1.0
+var soul_display := 1.0
+var soul_reveal := 0.0
+var rings_revealed := 0
 var rings_needed := 0
 var rings_scored := 0
 var altimeter := {"player": 0.0, "ball": NAN, "camera": 0.0, "visible": true}
@@ -40,11 +55,23 @@ var skip_rect := Rect2()
 
 
 func _init() -> void:
+	life_system = Save.life_system
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	distance_label = _add(Art.label("", 30, Art.WHITE, true, -1))
-	score_label = _add(Art.label("", 22, Art.WHITE, true, -1))
+	distance_label = _add(Art.stone_label("", 25, Color("73502f"), -1))
+	score_label = _add(Art.stone_label("", 20, Color("73502f"), -1))
+	corn_label = _add(Art.stone_label("0", 26, Color("73502f")))
+	corn_icon = TextureRect.new()
+	corn_icon.texture = Art.tex("maize01")
+	corn_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	corn_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	corn_icon.size = Vector2(42, 42)
+	corn_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	corn_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(corn_icon)
 	multiplier_label = _add(Art.label("", 30, Color(1, 0.85, 0.2), true, 1))
+	multiplier_label.hide()
 	day_label = _add(Art.label("", 18, Color(1, 0.88, 0.55), true, -1))
+	day_label.hide()
 	ball_label = _add(Art.label("", 16, Art.WHITE, true, 1))
 	ball_icon = TextureRect.new()
 	ball_icon.texture = Art.tex("ball")
@@ -52,12 +79,21 @@ func _init() -> void:
 	ball_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ball_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ball_icon)
-	banner_title = _add(Art.label("", 54, Color(0.6, 0.95, 1), true, 0))
+	banner_title = _add(Art.stone_label("", 54, Color.WHITE))
 	banner_subtitle = _add(Art.label("", 22, Art.WHITE, true, 0))
 	banner_title.modulate.a = 0
 	banner_subtitle.modulate.a = 0
-	soul_label = _add(Art.label(L.t("SOUL"), 16, SOUL_COLOR, true, 1))
-	soul_label.visible = false
+	ring_instructions = _add(Art.label("", 26, Art.WHITE, false, 0))
+	ring_instructions.visible = false
+	ring_feedback = _add(Art.stone_label("", 64, Color.WHITE))
+	ring_feedback.visible = false
+	soul_icon = TextureRect.new()
+	soul_icon.texture = Art.tex("wisp01")
+	soul_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	soul_icon.size = Vector2(49, 49)
+	soul_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	soul_icon.hide()
+	add_child(soul_icon)
 
 	tutorial_root = Control.new()
 	tutorial_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -87,15 +123,20 @@ func layout(size_now: Vector2) -> void:
 	var left := -screen.x / 2 + SIDE_MARGIN + 30
 	var right := screen.x / 2 - SIDE_MARGIN
 	var top := screen.y / 2
-	Art.place_label(distance_label, sp(left + 20, top - 38))
-	Art.place_label(score_label, sp(left + 20, top - 72))
+	Art.place_label(distance_label, Vector2(12, 31))
+	Art.place_label(score_label, Vector2(12, 77))
+	Art.place_label(corn_label, sp(18, top - 42))
+	corn_icon.position = sp(-69, top - 42) - corn_icon.size / 2.0
 	Art.place_label(day_label, sp(left + 20, top - 104))
 	Art.place_label(multiplier_label, sp(right, top - 38))
 	ball_icon.position = sp(right - 10, top - 76) - ball_icon.size / 2
 	Art.place_label(ball_label, sp(right - 32, top - 76))
 	Art.place_label(banner_title, sp(0, 60))
 	Art.place_label(banner_subtitle, sp(0, 12))
-	Art.place_label(soul_label, sp(-144, top - 80))
+	Art.place_label(ring_instructions, sp(0, top - 160))
+	Art.place_label(ring_feedback, screen / 2.0)
+	ring_feedback.pivot_offset = ring_feedback.size / 2.0
+	soul_icon.position = sp(-145, top - 80) - soul_icon.size / 2.0
 	Art.place_label(tutorial_step, sp(0, top - 120))
 	Art.place_label(tutorial_title, sp(0, top - 160))
 	Art.place_label(tutorial_hint, sp(0, top - 200))
@@ -105,15 +146,47 @@ func layout(size_now: Vector2) -> void:
 
 func set_running(shown: bool) -> void:
 	running_visible = shown
-	for n in [distance_label, score_label, multiplier_label, ball_icon, ball_label, day_label]:
+	for n in [distance_label, score_label, ball_icon, ball_label]:
 		n.visible = shown
+	corn_label.visible = shown and corn_visible and life_system and not underworld_visible
+	corn_icon.visible = corn_label.visible
 	queue_redraw()
 
 
 func set_stats(metres: int, score: int, multiplier: int, word: String) -> void:
-	distance_label.text = "%d m" % metres
-	score_label.text = L.t("%d pts", [score])
+	distance_label.text = "%d M" % metres
+	score_label.text = L.t("%d pts", [score]).to_upper()
 	multiplier_label.text = ("%s ×%d" % [L.t(word), multiplier]) if multiplier > 1 else ""
+
+
+func set_life_system(enabled: bool) -> void:
+	life_system = enabled
+	set_corn_visible(corn_visible)
+	soul_icon.visible = underworld_visible and enabled
+	if enabled and underworld_visible:
+		soul_display = 0.0
+	queue_redraw()
+
+
+func set_corn(count: int) -> void:
+	corn_label.text = str(count)
+	queue_redraw()
+
+
+func set_corn_visible(shown: bool) -> void:
+	corn_visible = shown
+	corn_label.visible = running_visible and shown and life_system and not underworld_visible
+	corn_icon.visible = corn_label.visible
+	queue_redraw()
+
+
+func flash_corn_damage() -> void:
+	corn_flash = 0.8
+
+
+func show_corn_pickup(origin: Vector2) -> void:
+	var target := corn_icon.position + corn_icon.size * 0.5
+	_pickup_dust(origin, target, Color("fff1a2"), Color("dba42d"), func(): corn_pickup_flash = 1.0)
 
 
 func set_ball(holding: bool, recharge: float) -> void:
@@ -140,24 +213,104 @@ func show_banner(title: String, subtitle: String, duration := 2.4) -> void:
 
 func show_underworld(needed: int) -> void:
 	underworld_visible = true
+	set_corn_visible(false)
 	rings_needed = needed
 	rings_scored = 0
 	soul = 1
+	soul_display = 0.0
+	soul_reveal = 0.0
+	rings_revealed = 0
 	altimeter["visible"] = false
-	soul_label.visible = true
+	ring_instructions.hide()
+	soul_icon.visible = life_system
+	soul_flash = 0.0
 	queue_redraw()
 
 
 func hide_underworld() -> void:
 	underworld_visible = false
+	set_corn_visible(true)
 	altimeter["visible"] = true
-	soul_label.visible = false
+	ring_instructions.visible = false
+	soul_icon.hide()
 	queue_redraw()
+
+
+func flash_ring_instructions() -> void:
+	if _instructions_tween and _instructions_tween.is_valid():
+		_instructions_tween.kill()
+	ring_instructions.text = L.t("Shoot the ball through the holes to leave")
+	ring_instructions.modulate.a = 0.0
+	ring_instructions.show()
+	_instructions_tween = create_tween()
+	_instructions_tween.tween_property(ring_instructions, "modulate:a", 1.0, 0.18)
+	_instructions_tween.tween_interval(1.7)
+	_instructions_tween.tween_property(ring_instructions, "modulate:a", 0.0, 0.4)
+	_instructions_tween.tween_callback(ring_instructions.hide)
+
+
+func show_ring_feedback(count: int, needed: int, points: int) -> void:
+	if _ring_tween and _ring_tween.is_valid():
+		_ring_tween.kill()
+	ring_feedback.text = "%d/%d!  +%d" % [count, needed, points]
+	ring_feedback.modulate.a = 1.0
+	ring_feedback.scale = Vector2.ONE * 0.35
+	ring_feedback.show()
+	_ring_tween = create_tween()
+	_ring_tween.tween_property(ring_feedback, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_ring_tween.tween_interval(0.55)
+	_ring_tween.tween_property(ring_feedback, "modulate:a", 0.0, 0.25)
+	_ring_tween.tween_callback(ring_feedback.hide)
+
+
+## A short victory beat at centre screen, before Axel launches from Xibalba.
+func show_ballgame_won() -> void:
+	if _ring_tween and _ring_tween.is_valid():
+		_ring_tween.kill()
+	ring_feedback.text = L.t("BALLGAME WON!")
+	ring_feedback.modulate.a = 1.0
+	ring_feedback.scale = Vector2.ONE * 0.35
+	ring_feedback.show()
+	_ring_tween = create_tween()
+	_ring_tween.tween_property(ring_feedback, "scale", Vector2.ONE * 1.08, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_ring_tween.tween_property(ring_feedback, "scale", Vector2.ONE, 0.20).set_trans(Tween.TRANS_SINE)
+	_ring_tween.tween_interval(0.73)
+	_ring_tween.tween_property(ring_feedback, "modulate:a", 0.0, 0.30)
+	_ring_tween.tween_callback(ring_feedback.hide)
+
+
+## A burst of spirit dust travels from the pickup's screen position to the soul medallion.
+func show_soul_pickup(origin: Vector2) -> void:
+	var target := soul_icon.position + soul_icon.size * 0.5
+	_pickup_dust(origin, target, Color("baffed"), Color("63e1dd"), func(): soul_pickup_flash = 1.0)
+
+
+func _pickup_dust(origin: Vector2, target: Vector2, bright: Color, dark: Color, on_arrival: Callable) -> void:
+	for i in 16:
+		var dust := ColorRect.new()
+		dust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dust.size = Vector2.ONE * (4.0 if i % 3 else 6.0)
+		dust.color = bright if i % 2 else dark
+		dust.position = origin
+		add_child(dust)
+		var angle := TAU * float(i) / 16.0
+		var puff := origin + Vector2(cos(angle), sin(angle)) * randf_range(18.0, 42.0)
+		var drift := Vector2(randf_range(-67.0, 67.0), -70.0)
+		var flight := randf_range(0.48, 0.78)
+		var tw := dust.create_tween()
+		tw.tween_property(dust, "position", puff, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_method(func(t: float): dust.position = puff.lerp(target, t) + drift * sin(t * PI), 0.0, 1.0, flight).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_callback(func():
+			on_arrival.call()
+			dust.queue_free())
 
 
 func set_soul(value: float) -> void:
 	soul = value
-	soul_label.label_settings = Art.label_settings(16, LOW_SOUL if soul < 0.3 else SOUL_COLOR, true)
+
+
+func flash_soul_damage() -> void:
+	soul_flash = 0.8
 
 
 func set_rings_scored(n: int) -> void:
@@ -178,10 +331,24 @@ func set_warnings(ys: Array) -> void:
 	warnings = ys
 
 
+func hide_transient_announcements() -> void:
+	for tween in [_banner_tween, _ring_tween, _instructions_tween]:
+		if tween and tween.is_valid():
+			tween.kill()
+	banner_title.modulate.a = 0.0
+	banner_subtitle.modulate.a = 0.0
+	ring_feedback.hide()
+	ring_instructions.hide()
+
+
 func clear_for_game_over() -> void:
+	set_running(false)
+	hide_tutorial()
 	multiplier_label.text = ""
 	underworld_visible = false
-	soul_label.visible = false
+	ring_instructions.visible = false
+	soul_icon.hide()
+	ring_feedback.hide()
 	banner_title.modulate.a = 0
 	banner_subtitle.modulate.a = 0
 	warnings = []
@@ -220,6 +387,16 @@ func is_on_skip(p: Vector2) -> bool:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	if underworld_visible:
+		soul_reveal += delta
+		if rings_revealed < rings_needed and soul_reveal >= 0.12 + rings_revealed * 0.23:
+			Sfx.play("pop%d" % (1 + rings_revealed % 3), 0.6)
+			rings_revealed += 1
+	soul_display = move_toward(soul_display, clampf(soul, 0.0, 1.0), delta * 1.5)
+	soul_flash = maxf(0.0, soul_flash - delta)
+	corn_flash = maxf(0.0, corn_flash - delta)
+	corn_pickup_flash = maxf(0.0, corn_pickup_flash - delta * 2.0)
+	soul_pickup_flash = maxf(0.0, soul_pickup_flash - delta * 2.0)
 	tutorial_pulse = maxf(0, tutorial_pulse - delta * 3)
 	queue_redraw()
 
@@ -227,6 +404,17 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var left := -screen.x / 2 + SIDE_MARGIN + 30
 	var top := screen.y / 2
+	if running_visible:
+		for item in [distance_label, score_label]:
+			var label_width: float = item.label_settings.font.get_string_size(item.text, HORIZONTAL_ALIGNMENT_LEFT, -1, item.label_settings.font_size).x
+			var tab_width := maxf(120.0, label_width + 38.0)
+			draw_texture_rect(Art.tex("ui-stone/button-secondary"), Rect2(Vector2(-18, item.position.y + item.size.y / 2.0 - 22), Vector2(tab_width + 18, 44)), false)
+	if corn_label.visible:
+		var center := sp(18, top - 42)
+		var color := Color.WHITE.lerp(Color("ff9f74"), corn_flash)
+		if corn_pickup_flash > 0.0:
+			color = color.lerp(Color("fff3a1"), corn_pickup_flash)
+		draw_texture_rect(Art.tex("ui-stone/button-secondary"), Rect2(center - Vector2(52, 24), Vector2(104, 48)), false, color)
 	if running_visible and altimeter["visible"]:
 		var bottom := -screen.y / 2 + 40
 		var height := screen.y - 150
@@ -246,19 +434,53 @@ func _draw() -> void:
 		draw_circle(sp(ax, py), 7, Color.BLACK)
 		draw_circle(sp(ax, py), 6, Color(1, 0.8, 0.1))
 
-	if underworld_visible:
+	if underworld_visible and life_system:
 		var c := sp(0, top - 80)
-		var track := Rect2(c - Vector2(132, 9), Vector2(264, 18))
-		draw_rect(track, Color(0, 0, 0, 0.5))
-		draw_rect(track, Color(1, 1, 1, 0.6), false, 2)
-		var fill := clampf(soul, 0, 1) * 256
-		draw_rect(Rect2(c - Vector2(128, 5), Vector2(fill, 10)), LOW_SOUL if soul < 0.3 else SOUL_COLOR)
+		var track := Rect2(c - Vector2(169, 23), Vector2(301, 46))
+		var track_style := StyleBoxFlat.new()
+		track_style.bg_color = Color("242025")
+		track_style.border_color = Color("e9c18c").lerp(Color("d2ffef"), soul_pickup_flash)
+		track_style.set_border_width_all(3)
+		track_style.set_corner_radius_all(23)
+		draw_style_box(track_style, track)
+		var fill := clampf(soul_display, 0.0, 1.0) * 239.0
+		var liquid_color := LOW_SOUL if soul < 0.3 or (soul_flash > 0.0 and fposmod(soul_flash, 0.24) > 0.09) else SOUL_COLOR
+		if fill > 1.0:
+			var edge := -122.0 + fill
+			var points := PackedVector2Array([c + Vector2(-145, -18), c + Vector2(edge, -18)])
+			for row in range(1, 13):
+				var y := -18.0 + row * 3.0
+				var wave := sin(y * 0.25 + _clock * 8.0) * minf(fill * 0.4, 5.0)
+				points.append(c + Vector2(clampf(edge + wave, -123.0, 117.0), y))
+			points.append(c + Vector2(-145, 18))
+			draw_colored_polygon(points, liquid_color)
+			for i in 16:
+				var offset := fposmod(_clock * 26.0 + i * 19.0, 239.0)
+				if offset < fill - 5.0:
+					var glint := c + Vector2(-122.0 + offset, sin(_clock * 3.0 + i) * 12.5)
+					draw_circle(glint, 1.6, Color(0.94, 1, 1, 0.45 + 0.35 * sin(_clock * 4.0 + i)))
+			for i in 6:
+				var drift := fposmod(_clock * 20.0 + i * 5.0, 30.0)
+				if edge + drift < 128.0:
+					draw_circle(c + Vector2(edge + drift, sin(i * 2.3 + _clock * 5.0) * 15.0), 1.8, Color(0.7, 1.0, 0.98, 1.0 - drift / 30.0))
+		var medallion := c + Vector2(-145, 0)
+		draw_circle(medallion, 21, Color("352719"))
+		draw_circle(medallion, 18, Color("212332").lerp(liquid_color, soul_display * 0.5))
+		draw_arc(medallion, 20, PI, TAU, 26, Color("ffe0a2"), 2.0, true)
+	if underworld_visible:
 		for i in rings_needed:
-			var px := (float(i) - float(rings_needed - 1) / 2) * 26
-			var center := sp(px, top - 112)
+			var reveal := clampf((soul_reveal - 0.12 - i * 0.23) / 0.21, 0.0, 1.0)
+			if reveal <= 0.0:
+				continue
+			var px := (float(i) - float(rings_needed - 1) / 2) * 34
+			var center := sp(px, top - (126.0 if life_system else 80.0))
 			var lit := i < rings_scored
-			_draw_ellipse(center, Vector2(7, 13), Color(0.35, 0.95, 0.85) if lit else Color(0, 0, 0, 0.4), true)
-			_draw_ellipse(center, Vector2(7, 13), Color(0.75, 0.72, 0.58), false)
+			var radius := 14.0 * (1.0 - pow(1.0 - reveal, 3.0) + sin(reveal * PI) * 0.15)
+			if lit:
+				draw_circle(center, radius * 0.6, Color("48b8ae"))
+			var tint := Color.WHITE if lit else Color(0.83, 0.72, 0.46)
+			tint.a = reveal
+			draw_texture_rect(Art.tex("ui-stone/ring"), Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, tint)
 
 	if not is_nan(ball_arrow_x):
 		var ax2 := clampf(ball_arrow_x, -screen.x / 2 + 30, screen.x / 2 - 30)

@@ -11,6 +11,12 @@ var rain: CPUParticles2D
 var gloom: Sprite2D
 var dim: Sprite2D
 var flash: Sprite2D
+var storm_clouds: Array[Sprite2D] = []
+var mist: Sprite2D
+var cloud_bank: Sprite2D
+var flight_mist: Sprite2D
+var flight_clouds_allowed := true
+var storm_drift := 0.0
 var intensity := 0.0
 var storm_left := 0.0
 var calm_left := randf_range(25, 45)
@@ -26,9 +32,24 @@ func _init(w: Node2D, o: Node2D) -> void:
 	world = w
 	overlay = o
 	gloom = Art.rect(Color(0.16, 0.18, 0.26), 8, 8)
-	gloom.z_index = T.z(-94)
+	gloom.z_index = T.z(-96)
 	gloom.modulate.a = 0
 	world.add_child(gloom)
+	# A dense low ceiling of illustrative clouds, visible even when Axel is on the path.
+	for i in 18:
+		var cloud := Art.sprite(Art.tex("cloud%02d" % (i % 8 + 1)))
+		cloud.z_index = T.z(-93)
+		cloud.modulate = Color(0.24, 0.29, 0.38, 0.0)
+		world.add_child(cloud)
+		storm_clouds.append(cloud)
+	cloud_bank = _cloud_layer(false, -94.5)
+	flight_mist = _cloud_layer(true, 12.0)
+	mist = Art.rect(Color.WHITE, 8, 8)
+	mist.z_index = T.z(-54)
+	var mist_material := ShaderMaterial.new()
+	mist_material.shader = preload("res://shaders/storm_mist.gdshader")
+	mist.material = mist_material
+	world.add_child(mist)
 	dim = Art.rect(Color(0.1, 0.12, 0.2), 8, 8)
 	dim.centered = false
 	dim.modulate.a = 0
@@ -56,12 +77,24 @@ func _init(w: Node2D, o: Node2D) -> void:
 	overlay.add_child(rain)
 
 
+func _cloud_layer(foreground: bool, depth: float) -> Sprite2D:
+	var layer := Art.rect(Color.WHITE, 8, 8)
+	layer.z_index = T.z(depth)
+	var shader := ShaderMaterial.new()
+	shader.shader = preload("res://shaders/storm_cloud_bank.gdshader")
+	shader.set_shader_parameter("foreground", foreground)
+	layer.material = shader
+	world.add_child(layer)
+	return layer
+
+
 ## Forces a storm to start now (used by the screenshot run).
 func force_storm() -> void:
 	calm_left = 0
 
 
 func update(dt: float, view: Vector2, cam: Vector2, active: bool, above: bool, run_speed: float) -> void:
+	storm_drift += dt * 30.0
 	if active:
 		if storm_left > 0:
 			storm_left -= dt
@@ -96,7 +129,26 @@ func _apply(view: Vector2, cam: Vector2, run_speed: float) -> void:
 	var h := view.y
 	gloom.scale = Vector2((w + 40) / 4.0, (h + 40) / 4.0)
 	gloom.position = T.v(cam.x, cam.y)
-	gloom.modulate.a = 0.5 * intensity
+	gloom.modulate.a = 0.68 * intensity
+	var cloud_width := maxf(w / 3.7, 280.0)
+	for i in storm_clouds.size():
+		var cloud := storm_clouds[i]
+		var row := floorf(float(i) / 6.0)
+		var x := fposmod(float(i) * cloud_width * 0.80 - storm_drift, w + cloud_width * 2.0) - w / 2.0 - cloud_width
+		cloud.scale = Vector2(cloud_width * 1.8 / cloud.texture.get_width(), (245.0 + 40.0 * sin(i * 2.3)) / cloud.texture.get_height())
+		cloud.position = T.v(cam.x + x, cam.y + h * 0.46 - row * 140.0 - 28.0 * sin(i * 1.8))
+		cloud.modulate.a = intensity * (0.72 + 0.24 * sin(float(i)))
+	for layer in [cloud_bank, flight_mist]:
+		layer.visible = flight_clouds_allowed and cam.y > 0.0 and (intensity > 0.0 or cam.y + h / 2.0 > 560.0)
+		layer.position = T.v(cam.x, cam.y)
+		layer.scale = Vector2((w + 60.0) / 4.0, (h + 60.0) / 4.0)
+		var material := layer.material as ShaderMaterial
+		material.set_shader_parameter("storm", intensity)
+		material.set_shader_parameter("drift", storm_drift * (1.8 if layer == flight_mist else 0.7))
+	mist.position = T.v(cam.x, cam.y - h * 0.24)
+	mist.scale = Vector2((w + 60.0) / 4.0, h * 0.62 / 4.0)
+	(mist.material as ShaderMaterial).set_shader_parameter("density", intensity)
+	(mist.material as ShaderMaterial).set_shader_parameter("drift", storm_drift / 230.0 + cam.x / 900.0)
 	dim.scale = view / 4.0
 	dim.modulate.a = 0.16 * intensity
 	flash.scale = view / 4.0

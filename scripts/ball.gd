@@ -8,13 +8,36 @@ var velocity := Vector2.ZERO
 var air_time := 0.0
 var previous := Vector2.ZERO
 var radius := T.BALL_RADIUS
+var picture: Sprite2D
+var trail: Sprite2D
+var spirit := false
 
 
 func _init() -> void:
-	var s := Sprite2D.new()
-	s.texture = Art.tex("ball")
-	add_child(s)
+	picture = Sprite2D.new()
+	picture.texture = Art.tex("ball")
+	add_child(picture)
+	trail = Art.glow(Art.tex("hoverTrail"), Color(0.20, 0.75, 1.0))
+	trail.centered = false
+	trail.offset = Vector2(-trail.texture.get_width(), -trail.texture.get_height() / 2.0)
+	trail.modulate.a = 0.92
+	trail.scale = Vector2(1.7, 1.1)
+	trail.z_index = -1
+	trail.hide()
+	add_child(trail)
 	set_z(11)
+
+
+func set_spirit(enabled: bool) -> void:
+	spirit = enabled
+	trail.visible = enabled
+	if enabled:
+		var fire := ShaderMaterial.new()
+		fire.shader = preload("res://shaders/spirit_ball.gdshader")
+		picture.material = fire
+		rotation = 0.0
+	else:
+		picture.material = Art.pixel_material
 
 
 func launch(start: Vector2, v: Vector2) -> void:
@@ -60,7 +83,10 @@ func step(dt: float, realm: int, run_speed: float, view: Rect2, home: Vector2) -
 		x = view_left + radius
 		velocity.x = run_speed - rel * maxf(T.WALL_BOUNCE, 0.8)
 		hit_left = true
-	zrot -= (velocity.x - run_speed) * dt / (radius * 2)
+	if spirit:
+		trail.rotation = -atan2(velocity.y, velocity.x - run_speed)
+	else:
+		zrot -= (velocity.x - run_speed) * dt / (radius * 2)
 	return hit_left
 
 
@@ -83,6 +109,22 @@ func reflect(center: Vector2, target_radius: float, run_speed: float) -> void:
 	var gap := target_radius + radius + 1
 	x = center.x + nx * gap
 	y = center.y + ny * gap
+
+
+## Sweep back to the impact point and reflect off the solid edge of the ring.
+func bounce_ring(center: Vector2, fraction: float) -> void:
+	var contact := previous.lerp(point(), fraction)
+	var normal := (contact - center).normalized()
+	if normal.length_squared() < 0.01:
+		normal = -velocity.normalized()
+	if velocity.dot(normal) >= 0.0:
+		return
+	velocity = velocity.bounce(normal)
+	contact += normal * 1.5
+	x = contact.x
+	y = contact.y
+	previous = contact
+	trail.rotation = -atan2(velocity.y, velocity.x)
 
 
 func _steer_home(dt: float, run_speed: float, home: Vector2) -> void:

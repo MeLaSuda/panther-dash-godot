@@ -32,6 +32,11 @@ var rapid_fire: bool:
 	get: return get_value("rapid_fire", true)
 	set(v): set_value("rapid_fire", v)
 
+## Enables corn protection and the depleting spirit reserve.
+var life_system: bool:
+	get: return bool(get_value("life_system", true))
+	set(v): set_value("life_system", v)
+
 var sound_on: bool:
 	get: return get_value("sound_on", true)
 	set(v): set_value("sound_on", v)

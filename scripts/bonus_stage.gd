@@ -158,8 +158,9 @@ func _retire(a: Dictionary) -> void:
 
 func _make_node() -> Node2D:
 	var n := Node2D.new()
-	var spr := Sprite2D.new()
-	spr.texture = Art.tex("bonusAlien")
+	var spr := Flipbook.new()
+	spr.play(Entity.jet_frames(), 0.11)
+	spr.randomize_phase()
 	spr.scale = Vector2(SCALE, SCALE)
 	n.add_child(spr)
 	n.z_index = T.z(9)
