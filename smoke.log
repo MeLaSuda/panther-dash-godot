@@ -1,0 +1,116 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+
+ERROR: Condition "!actions.custom_samplers.has(function->arguments[j].tex_builtin)" is true. Continuing.
+   at: _dump_node_code (servers/rendering/shader_compiler.cpp:1283)
+ERROR: Condition "!actions.custom_samplers.has(function->arguments[j].tex_builtin)" is true. Continuing.
+   at: _dump_node_code (servers/rendering/shader_compiler.cpp:1283)
+ERROR: Condition "!actions.custom_samplers.has(function->arguments[j].tex_builtin)" is true. Continuing.
+   at: _dump_node_code (servers/rendering/shader_compiler.cpp:1283)
+ERROR: Condition "!actions.custom_samplers.has(function->arguments[j].tex_builtin)" is true. Continuing.
+   at: _dump_node_code (servers/rendering/shader_compiler.cpp:1283)
+ERROR: Condition "!actions.custom_samplers.has(function->arguments[j].tex_builtin)" is true. Continuing.
+   at: _dump_node_code (servers/rendering/shader_compiler.cpp:1283)
+ERROR: Condition "!actions.custom_samplers.has(function->arguments[j].tex_builtin)" is true. Continuing.
+   at: _dump_node_code (servers/rendering/shader_compiler.cpp:1283)
+ERROR: Condition "!actions.custom_samplers.has(function->arguments[j].tex_builtin)" is true. Continuing.
+   at: _dump_node_code (servers/rendering/shader_compiler.cpp:1283)
+ERROR: Condition "!actions.custom_samplers.has(function->arguments[j].tex_builtin)" is true. Continuing.
+   at: _dump_node_code (servers/rendering/shader_compiler.cpp:1283)
+ERROR: Condition "!actions.custom_samplers.has(function->arguments[j].tex_builtin)" is true. Continuing.
+   at: _dump_node_code (servers/rendering/shader_compiler.cpp:1283)
+t=0 state=1 realm=0 x=12 y=61 cam=(317,320) ents=1 shots=0 nodes=38
+t=1 state=1 realm=0 x=370 y=419 cam=(675,464) ents=3 shots=7 nodes=50
+t=2 state=1 realm=0 x=732 y=380 cam=(1037,365) ents=3 shots=6 nodes=54
+AUTOPLAY 01_running: t=3.0 state=1 realm=0 score=40 metres=16 entities=3
+t=3 state=1 realm=0 x=1095 y=181 cam=(1400,325) ents=3 shots=9 nodes=50
+t=4 state=1 realm=0 x=1459 y=377 cam=(1764,474) ents=2 shots=7 nodes=51
+t=5 state=1 realm=0 x=1819 y=530 cam=(2124,506) ents=2 shots=8 nodes=48
+t=6 state=1 realm=0 x=2185 y=534 cam=(2490,672) ents=6 shots=6 nodes=53
+t=7 state=1 realm=0 x=2552 y=729 cam=(2857,700) ents=6 shots=6 nodes=50
+t=8 state=1 realm=0 x=2920 y=157 cam=(3225,388) ents=5 shots=6 nodes=50
+t=9 state=6 realm=0 x=3189 y=548 cam=(3494,562) ents=0 shots=0 nodes=48
+t=10 state=6 realm=0 x=3131 y=40 cam=(3436,320) ents=0 shots=0 nodes=38
+t=11 state=2 realm=0 x=3139 y=-25 cam=(3444,220) ents=0 shots=0 nodes=37
+t=12 state=2 realm=0 x=3228 y=-555 cam=(3533,-430) ents=0 shots=0 nodes=44
+AUTOPLAY 02_xibalba: t=13.0 state=7 realm=1 score=60 metres=51 entities=0
+t=13 state=1 realm=1 x=3297 y=-777 cam=(3602,-520) ents=3 shots=0 nodes=42
+t=14 state=1 realm=1 x=3667 y=-621 cam=(3972,-520) ents=3 shots=6 nodes=50
+AUTOPLAY 02b_crumble: t=15.0 state=1 realm=1 score=60 metres=61 entities=3
+t=15 state=1 realm=1 x=4039 y=-587 cam=(4343,-520) ents=3 shots=5 nodes=116
+AUTOPLAY 03_xibalba_lords: t=16.0 state=1 realm=1 score=70 metres=67 entities=5
+t=16 state=1 realm=1 x=4411 y=-570 cam=(4716,-520) ents=5 shots=3 nodes=62
+t=17 state=4 realm=1 x=4382 y=-790 cam=(4783,-520) ents=0 shots=0 nodes=38
+t=18 state=4 realm=1 x=4380 y=-847 cam=(4783,-520) ents=0 shots=0 nodes=38
+t=19 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=37
+t=20 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=39
+t=21 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=22 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=23 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=24 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=25 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=26 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=27 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=28 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=29 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=31 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+AUTOPLAY 04_storm: t=31.0 state=4 realm=1 score=70 metres=68 entities=0
+t=32 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=33 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=34 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=35 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=36 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=37 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=38 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=39 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+AUTOPLAY 05_eclipse: t=39.0 state=4 realm=1 score=70 metres=68 entities=0
+t=40 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=41 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=42 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=43 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=44 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=45 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+AUTOPLAY 06_later: t=45.0 state=4 realm=1 score=70 metres=68 entities=0
+t=46 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=47 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=48 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=49 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=50 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=51 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=52 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+AUTOPLAY 07_aliens: t=52.0 state=4 realm=1 score=70 metres=68 entities=0
+t=53 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=54 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=55 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=56 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=57 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=58 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=0 shots=0 nodes=40
+t=59 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+AUTOPLAY 08_rush: t=59.0 state=4 realm=1 score=70 metres=68 entities=1
+t=60 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=61 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=62 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=63 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=64 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=65 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=66 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=67 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=68 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=69 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=70 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=71 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=72 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+AUTOPLAY 09_game_over: t=73.0 state=4 realm=1 score=70 metres=68 entities=1
+t=73 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=74 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=75 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+AUTOPLAY 10_settings: t=76.0 state=4 realm=1 score=70 metres=68 entities=1
+t=76 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=77 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+AUTOPLAY 11_how_to_play: t=78.0 state=4 realm=1 score=70 metres=68 entities=1
+t=78 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+t=79 state=4 realm=1 x=4380 y=-781 cam=(4783,-520) ents=1 shots=0 nodes=41
+AUTOPLAY DONE at 80.0 s, score 70, 68 m, state 4
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2284)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:604)

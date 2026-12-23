@@ -1,0 +1,115 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 22.1.2, 256 bits)
+libpulse.so.0: cannot open shared object file: No such file or directory
+libpulse.so.0: cannot open shared object file: No such file or directory
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+   at: init_output_device (drivers/alsa/audio_driver_alsa.cpp:90)
+WARNING: All audio drivers failed, falling back to the dummy driver.
+     at: initialize (servers/audio_server.cpp:247)
+
+t=0 state=0 realm=0 x=7 y=61 cam=(312,320) ents=0 shots=0 nodes=37
+t=1 state=0 realm=0 x=227 y=61 cam=(532,320) ents=0 shots=0 nodes=37
+AUTOPLAY 00_title: t=1.5 state=0 realm=0 score=0 metres=4 entities=0
+t=2 state=0 realm=0 x=447 y=61 cam=(752,320) ents=0 shots=0 nodes=37
+AUTOPLAY 01_running: t=3.0 state=1 realm=0 score=0 metres=2 entities=1
+t=3 state=1 realm=0 x=757 y=387 cam=(1062,373) ents=1 shots=5 nodes=43
+t=4 state=1 realm=0 x=1125 y=176 cam=(1430,325) ents=3 shots=6 nodes=48
+t=5 state=1 realm=0 x=1494 y=289 cam=(1799,397) ents=3 shots=6 nodes=47
+t=6 state=1 realm=0 x=1864 y=431 cam=(2169,450) ents=3 shots=5 nodes=48
+t=7 state=1 realm=0 x=2235 y=202 cam=(2540,321) ents=1 shots=6 nodes=45
+t=8 state=1 realm=0 x=2607 y=158 cam=(2912,334) ents=6 shots=8 nodes=52
+t=9 state=6 realm=0 x=2768 y=47 cam=(3073,342) ents=0 shots=0 nodes=39
+t=10 state=2 realm=0 x=2818 y=-162 cam=(3123,-113) ents=0 shots=0 nodes=38
+t=11 state=7 realm=1 x=2927 y=-779 cam=(3232,-520) ents=0 shots=0 nodes=38
+t=12 state=1 realm=1 x=3277 y=-338 cam=(3582,-520) ents=3 shots=7 nodes=48
+AUTOPLAY 02_xibalba: t=13.0 state=1 realm=1 score=80 metres=46 entities=3
+t=13 state=1 realm=1 x=3652 y=-382 cam=(3957,-520) ents=3 shots=3 nodes=45
+t=14 state=1 realm=1 x=4027 y=-752 cam=(4332,-520) ents=4 shots=4 nodes=83
+AUTOPLAY 02b_crumble: t=15.0 state=1 realm=1 score=120 metres=57 entities=3
+t=16 state=1 realm=1 x=4404 y=-424 cam=(4709,-520) ents=3 shots=6 nodes=58
+AUTOPLAY 03_xibalba_lords: t=16.0 state=1 realm=1 score=120 metres=63 entities=6
+t=17 state=1 realm=1 x=4782 y=-432 cam=(5087,-520) ents=5 shots=5 nodes=51
+t=18 state=1 realm=1 x=5161 y=-566 cam=(5466,-520) ents=4 shots=7 nodes=50
+t=19 state=1 realm=1 x=5541 y=-570 cam=(5846,-520) ents=5 shots=7 nodes=51
+t=20 state=1 realm=1 x=5922 y=-600 cam=(6226,-520) ents=5 shots=7 nodes=51
+t=21 state=3 realm=1 x=6045 y=-728 cam=(6350,-520) ents=0 shots=0 nodes=40
+t=22 state=1 realm=0 x=6156 y=120 cam=(6460,291) ents=0 shots=3 nodes=43
+t=23 state=1 realm=0 x=6538 y=61 cam=(6843,320) ents=0 shots=7 nodes=45
+t=24 state=1 realm=0 x=6922 y=257 cam=(7227,320) ents=0 shots=7 nodes=45
+t=25 state=1 realm=0 x=7306 y=620 cam=(7611,693) ents=0 shots=6 nodes=43
+t=26 state=1 realm=0 x=7692 y=702 cam=(7997,671) ents=2 shots=7 nodes=48
+t=27 state=1 realm=0 x=8079 y=644 cam=(8384,787) ents=2 shots=7 nodes=47
+t=28 state=1 realm=0 x=8467 y=287 cam=(8772,323) ents=1 shots=6 nodes=44
+t=29 state=1 realm=0 x=8856 y=268 cam=(9160,320) ents=1 shots=6 nodes=47
+t=30 state=1 realm=0 x=9245 y=540 cam=(9550,630) ents=2 shots=6 nodes=47
+AUTOPLAY 04_storm: t=31.0 state=1 realm=0 score=272 metres=142 entities=2
+t=31 state=1 realm=0 x=9636 y=353 cam=(9941,346) ents=2 shots=6 nodes=47
+t=32 state=1 realm=0 x=10029 y=407 cam=(10333,510) ents=8 shots=8 nodes=54
+t=33 state=1 realm=0 x=10422 y=494 cam=(10727,573) ents=7 shots=6 nodes=53
+t=34 state=1 realm=0 x=10816 y=514 cam=(11121,576) ents=6 shots=9 nodes=54
+t=35 state=1 realm=0 x=11211 y=588 cam=(11516,616) ents=10 shots=8 nodes=56
+t=36 state=1 realm=0 x=11608 y=893 cam=(11912,899) ents=9 shots=5 nodes=53
+t=37 state=1 realm=0 x=12005 y=747 cam=(12310,729) ents=9 shots=7 nodes=54
+t=38 state=1 realm=0 x=12404 y=636 cam=(12708,731) ents=18 shots=6 nodes=64
+AUTOPLAY 05_eclipse: t=39.0 state=1 realm=0 score=322 metres=189 entities=17
+t=39 state=1 realm=0 x=12803 y=938 cam=(13108,985) ents=18 shots=7 nodes=63
+t=40 state=1 realm=0 x=13204 y=88 cam=(13509,337) ents=27 shots=5 nodes=74
+t=41 state=1 realm=0 x=13606 y=117 cam=(13911,320) ents=28 shots=5 nodes=71
+t=42 state=1 realm=0 x=14009 y=152 cam=(14313,320) ents=22 shots=7 nodes=68
+t=43 state=1 realm=0 x=14413 y=178 cam=(14717,320) ents=16 shots=7 nodes=62
+t=44 state=1 realm=0 x=14818 y=196 cam=(15123,320) ents=29 shots=7 nodes=76
+AUTOPLAY 06_later: t=45.0 state=1 realm=0 score=792 metres=226 entities=20
+t=45 state=1 realm=0 x=15224 y=238 cam=(15529,320) ents=20 shots=7 nodes=65
+t=47 state=1 realm=0 x=15631 y=230 cam=(15936,320) ents=25 shots=7 nodes=70
+t=48 state=1 realm=0 x=16040 y=257 cam=(16344,320) ents=20 shots=6 nodes=63
+t=49 state=1 realm=0 x=16449 y=649 cam=(16754,649) ents=19 shots=6 nodes=63
+t=50 state=1 realm=0 x=16860 y=796 cam=(17165,897) ents=11 shots=7 nodes=59
+t=51 state=1 realm=0 x=17272 y=693 cam=(17576,722) ents=10 shots=7 nodes=57
+t=52 state=1 realm=0 x=17684 y=132 cam=(17989,326) ents=7 shots=6 nodes=51
+AUTOPLAY 07_aliens: t=52.0 state=1 realm=0 score=802 metres=270 entities=12
+t=53 state=1 realm=0 x=18098 y=385 cam=(18403,467) ents=9 shots=6 nodes=56
+t=54 state=1 realm=0 x=18514 y=479 cam=(18819,468) ents=8 shots=3 nodes=52
+t=55 state=1 realm=0 x=18930 y=276 cam=(19235,323) ents=9 shots=6 nodes=54
+t=56 state=1 realm=0 x=19347 y=240 cam=(19652,351) ents=8 shots=6 nodes=54
+t=57 state=1 realm=0 x=19766 y=386 cam=(20071,464) ents=8 shots=7 nodes=55
+t=58 state=1 realm=0 x=20186 y=485 cam=(20491,441) ents=10 shots=7 nodes=57
+t=59 state=1 realm=0 x=20731 y=392 cam=(21036,504) ents=17 shots=7 nodes=64
+AUTOPLAY 08_rush: t=59.0 state=1 realm=0 score=982 metres=316 entities=17
+t=60 state=1 realm=0 x=21381 y=487 cam=(21686,501) ents=14 shots=6 nodes=65
+t=61 state=1 realm=0 x=22039 y=119 cam=(22344,321) ents=36 shots=6 nodes=79
+t=62 state=1 realm=0 x=22700 y=192 cam=(23005,338) ents=92 shots=6 nodes=155
+t=63 state=1 realm=0 x=23363 y=671 cam=(23668,622) ents=62 shots=6 nodes=147
+t=64 state=1 realm=0 x=23866 y=529 cam=(24171,572) ents=16 shots=6 nodes=66
+t=65 state=1 realm=0 x=24300 y=802 cam=(24605,883) ents=26 shots=8 nodes=72
+t=66 state=6 realm=0 x=24600 y=115 cam=(24905,326) ents=0 shots=0 nodes=40
+t=67 state=2 realm=0 x=24631 y=-177 cam=(24936,-121) ents=0 shots=0 nodes=39
+t=68 state=7 realm=1 x=24748 y=-779 cam=(25053,-520) ents=0 shots=0 nodes=39
+t=69 state=1 realm=1 x=25139 y=-338 cam=(25444,-520) ents=2 shots=7 nodes=47
+t=70 state=4 realm=1 x=25406 y=-457 cam=(25766,-520) ents=0 shots=0 nodes=39
+t=71 state=4 realm=1 x=25357 y=-847 cam=(25766,-520) ents=0 shots=0 nodes=37
+t=72 state=4 realm=1 x=25357 y=-781 cam=(25766,-520) ents=0 shots=0 nodes=39
+AUTOPLAY 09_game_over: t=73.0 state=4 realm=1 score=1384 metres=387 entities=0
+t=73 state=4 realm=1 x=25357 y=-781 cam=(25766,-520) ents=0 shots=0 nodes=40
+t=74 state=4 realm=1 x=25357 y=-781 cam=(25766,-520) ents=0 shots=0 nodes=40
+t=75 state=4 realm=1 x=25357 y=-781 cam=(25766,-520) ents=0 shots=0 nodes=40
+AUTOPLAY 10_settings: t=76.0 state=4 realm=1 score=1384 metres=387 entities=0
+t=76 state=4 realm=1 x=25357 y=-781 cam=(25766,-520) ents=0 shots=0 nodes=40
+t=78 state=4 realm=1 x=25357 y=-781 cam=(25766,-520) ents=0 shots=0 nodes=40
+AUTOPLAY 11_how_to_play: t=78.0 state=4 realm=1 score=1384 metres=387 entities=0
+t=79 state=4 realm=1 x=25357 y=-781 cam=(25766,-520) ents=0 shots=0 nodes=40
+t=80 state=4 realm=1 x=25357 y=-781 cam=(25766,-520) ents=0 shots=0 nodes=40
+AUTOPLAY DONE at 80.0 s, score 1384, 387 m, state 4
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2284)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:604)
