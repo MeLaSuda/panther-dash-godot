@@ -15,6 +15,9 @@ var bonus_mode := false
 var next_group := 1
 var group_remaining := {}
 var group_info := {}
+var alien_review_count := 0
+var skull_review_pending := true
+var opening_alien_pending := false
 
 var bottom: float:
 	get: return T.floor_of(realm) + 45
@@ -26,8 +29,11 @@ func _init(w: Node2D) -> void:
 	world = w
 
 
-func start(at_x: float, r: int) -> void:
+func start(at_x: float, r: int, lead_with_alien := false) -> void:
 	realm = r
+	alien_review_count = 0
+	skull_review_pending = true
+	opening_alien_pending = lead_with_alien and r == T.ABOVE
 	next_x = at_x
 	patterns_since_ring = 1
 	next_quetzal_x = at_x + T.QUETZAL_EVERY_METRES * T.PIXELS_PER_METRE * 0.7
@@ -81,6 +87,24 @@ func add(entity: Entity, x: float, y: float) -> void:
 func _spawn_above(x: float, difficulty: float) -> float:
 	if bonus_mode:
 		return _maize_pattern(x)
+	if opening_alien_pending:
+		opening_alien_pending = false
+		alien_review_count = 1
+		var walker := Entity.walker(true)
+		walker.shots_left = 2
+		add(walker, x, T.floor_of(realm) + T.WALKER_FOOT_DEPTH * T.WALKER_SCALE - 2)
+		return 360.0
+	if Background.MIDDAY_ART_REVIEW and skull_review_pending:
+		skull_review_pending = false
+		add(Entity.mine(), x, bottom)
+		add(Entity.mine(), x + 250, bottom + 180)
+		return 480.0
+	if Background.MIDDAY_ART_REVIEW and alien_review_count < 2 and _live_aliens() < 2:
+		var walker := Entity.walker(alien_review_count == 0)
+		alien_review_count += 1
+		walker.shots_left = 2
+		add(walker, x, T.floor_of(realm) + T.WALKER_FOOT_DEPTH * T.WALKER_SCALE - 2)
+		return 360.0
 	if allow_quetzal and x >= next_quetzal_x:
 		next_quetzal_x = x + T.QUETZAL_EVERY_METRES * T.PIXELS_PER_METRE * randf_range(0.75, 1.3)
 		add(Entity.quetzal(), x + 120, (bottom + top) / 2)
@@ -130,7 +154,7 @@ func _walkers(x: float, difficulty: float) -> float:
 	var spacing := 520.0
 	var foot_y := T.floor_of(realm) + T.WALKER_FOOT_DEPTH * T.WALKER_SCALE - 2
 	for i in count:
-		var w := Entity.walker()
+		var w := Entity.walker(randf() < 0.45)
 		w.shots_left = 3 if difficulty > 0.6 else 2
 		add(w, x + i * spacing, foot_y)
 	var width := (count - 1) * spacing + 360.0
